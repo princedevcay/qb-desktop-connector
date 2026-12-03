@@ -73,7 +73,7 @@ export class AwsKmsEnvelopeCipher implements SnapshotCipher {
   private readonly practiceId: string;
 
   constructor(opts: { keyId: string; practiceId: string; region?: string }) {
-    this.kms = new KMSClient({ region: opts.region ?? "eu-west-2" });
+    this.kms = new KMSClient({ region: opts.region ?? "eu-west-1" });
     this.keyId = opts.keyId;
     this.practiceId = opts.practiceId;
   }

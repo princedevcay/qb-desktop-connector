@@ -11,7 +11,7 @@ export interface PracticeConnectorStackProps extends cdk.StackProps {
 }
 
 /**
- * Isolated per-practice AWS infrastructure in eu-west-2 (London) per DEC-001.
+ * Isolated per-practice AWS infrastructure in eu-west-1 (Ireland) per DEC-001 / CHG-001.
  * Provisions:
  *  - Dedicated customer-managed KMS key with annual rotation (CMP-005, CTL-CRYPTO-001)
  *  - Private KMS-encrypted DynamoDB metadata & audit store with PITR (CMP-004, CTL-REC-001)
