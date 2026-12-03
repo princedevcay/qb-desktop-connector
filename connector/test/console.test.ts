@@ -124,5 +124,39 @@ describe("Practice Console (Ledger Studio) — Setup, Session & CSRF Suite", () 
     assert.equal(stateRes.status, 200);
     const stateJson = (await stateRes.json()) as { companies: Array<{ company_id: string }> };
     assert.equal(stateJson.companies[0]?.company_id, "acme_synthetic");
+
+    // OAuth consent page renders for valid Claude redirect + PKCE and redirects with code on approval
+    const verifier = crypto.randomBytes(48).toString("base64url");
+    const challenge = crypto.createHash("sha256").update(verifier, "ascii").digest("base64url");
+    const q = new URLSearchParams({
+      client_id: "claude-web",
+      redirect_uri: "https://claude.ai/api/mcp/auth_callback",
+      code_challenge: challenge,
+      code_challenge_method: "S256",
+      state: "xyz123",
+    });
+    const consentGet = await fetch(`${baseUrl}/oauth/authorize?${q}`, { headers: { Cookie: sessionCookie } });
+    assert.equal(consentGet.status, 200);
+    const consentHtml = await consentGet.text();
+    assert.match(consentHtml, /Approve read-only access/);
+    assert(!consentHtml.includes('style="'));
+
+    const approvePost = await fetch(`${baseUrl}/oauth/authorize`, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded", Cookie: sessionCookie },
+      body: new URLSearchParams({
+        csrf_token: csrfToken,
+        client_id: "claude-web",
+        redirect_uri: "https://claude.ai/api/mcp/auth_callback",
+        code_challenge: challenge,
+        code_challenge_method: "S256",
+        state: "xyz123",
+        decision: "approve",
+      }),
+      redirect: "manual",
+    });
+    assert.equal(approvePost.status, 303);
+    const loc = approvePost.headers.get("location") ?? "";
+    assert.match(loc, /^https:\/\/claude\.ai\/api\/mcp\/auth_callback\?code=.+&state=xyz123$/);
   });
 });

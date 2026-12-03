@@ -238,3 +238,45 @@ export function renderSetupPageHtml(setupToken: string, isValid: boolean): strin
 </body>
 </html>`;
 }
+
+export function renderOAuthConsentHtml(opts: {
+  csrfToken: string;
+  clientId: string;
+  redirectUri: string;
+  codeChallenge: string;
+  codeChallengeMethod: string;
+  state: string;
+  companyCount: number;
+}): string {
+  return `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="color-scheme" content="light dark" />
+  <title>Approve Claude access — QuickBooks Desktop Connector</title>
+  <link rel="stylesheet" href="/assets/console.css" />
+</head>
+<body>
+  <main class="setup-wrap">
+    <div class="card stack">
+      <h1>Connect Claude to your QuickBooks Connector?</h1>
+      <p class="page-sub">Claude is asking for <strong>read-only</strong> access to your ${opts.companyCount} approved client file(s) within the permissions set in Practice Console.</p>
+      <div class="banner info">
+        <span>Claude cannot edit, delete, or post anything to QuickBooks in v1. You can pause access immediately at any time.</span>
+      </div>
+      <form method="POST" action="/oauth/authorize" class="stack">
+        <input type="hidden" name="csrf_token" value="${escapeHtml(opts.csrfToken)}" />
+        <input type="hidden" name="client_id" value="${escapeHtml(opts.clientId)}" />
+        <input type="hidden" name="redirect_uri" value="${escapeHtml(opts.redirectUri)}" />
+        <input type="hidden" name="code_challenge" value="${escapeHtml(opts.codeChallenge)}" />
+        <input type="hidden" name="code_challenge_method" value="${escapeHtml(opts.codeChallengeMethod)}" />
+        <input type="hidden" name="state" value="${escapeHtml(opts.state)}" />
+        <button type="submit" name="decision" value="approve" class="btn primary">Approve read-only access</button>
+        <button type="submit" name="decision" value="deny" class="btn">Cancel</button>
+      </form>
+    </div>
+  </main>
+</body>
+</html>`;
+}

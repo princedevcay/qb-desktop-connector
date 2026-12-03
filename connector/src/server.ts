@@ -17,7 +17,7 @@ import {
   SyncUploadRequestSchema,
 } from "./schemas.ts";
 import type { ConsoleSessionRecord, MemoryConnectorStore } from "./store.ts";
-import { renderPracticeConsoleHtml, renderSetupPageHtml } from "./ui/templates.ts";
+import { renderOAuthConsentHtml, renderPracticeConsoleHtml, renderSetupPageHtml } from "./ui/templates.ts";
 
 const currentDir =
   typeof __dirname === "string"
@@ -258,6 +258,76 @@ export function createConnectorApp(opts: AppOptions): express.Express {
       code_challenge_methods_supported: ["S256"],
       token_endpoint_auth_methods_supported: ["none"],
     });
+  });
+
+  // OAuth 2.1 + PKCE consent endpoint for Claude web & mobile (CTL-AUTH-001, CTL-FE-001)
+  app.get("/oauth/authorize", (req, res) => {
+    const cookies = parseCookies(req.headers.cookie);
+    const sess = cookies.qbd_session ? opts.store.authenticateConsoleSession(cookies.qbd_session, nowFn()) : null;
+    if (!sess) {
+      res.status(401).type("text/html; charset=utf-8").send(renderSetupPageHtml("", false));
+      return;
+    }
+    const clientId = String(req.query.client_id ?? "");
+    const redirectUri = String(req.query.redirect_uri ?? "");
+    const codeChallenge = String(req.query.code_challenge ?? "");
+    const codeChallengeMethod = String(req.query.code_challenge_method ?? "");
+    const state = String(req.query.state ?? "");
+    if (!opts.oauth.isRedirectAllowed(redirectUri) || codeChallengeMethod !== "S256" || codeChallenge.length < 43) {
+      res.status(400).send("Invalid OAuth request.");
+      return;
+    }
+    res.type("text/html; charset=utf-8").send(
+      renderOAuthConsentHtml({
+        csrfToken: sess.csrf_token,
+        clientId,
+        redirectUri,
+        codeChallenge,
+        codeChallengeMethod,
+        state,
+        companyCount: opts.store.listCompanies().length,
+      }),
+    );
+  });
+
+  app.post("/oauth/authorize", (req, res) => {
+    const cookies = parseCookies(req.headers.cookie);
+    const sess = cookies.qbd_session ? opts.store.authenticateConsoleSession(cookies.qbd_session, nowFn()) : null;
+    const body = req.body as Record<string, unknown>;
+    const providedCsrf = String(body.csrf_token ?? "");
+    if (!sess || !providedCsrf || !timingSafeStringEqual(providedCsrf, sess.csrf_token)) {
+      res.status(403).send("Invalid session or CSRF token.");
+      return;
+    }
+    const redirectUri = String(body.redirect_uri ?? "");
+    const state = String(body.state ?? "");
+    if (!opts.oauth.isRedirectAllowed(redirectUri)) {
+      res.status(400).send("Invalid redirect URI.");
+      return;
+    }
+    const target = new URL(redirectUri);
+    if (body.decision !== "approve") {
+      target.searchParams.set("error", "access_denied");
+      if (state) target.searchParams.set("state", state);
+      res.redirect(303, target.toString());
+      return;
+    }
+    const issued = opts.oauth.issueAuthCode({
+      client_id: String(body.client_id ?? ""),
+      redirect_uri: redirectUri,
+      code_challenge: String(body.code_challenge ?? ""),
+      code_challenge_method: String(body.code_challenge_method ?? ""),
+      now: nowFn(),
+    });
+    if ("error" in issued) {
+      target.searchParams.set("error", issued.error);
+      if (state) target.searchParams.set("state", state);
+      res.redirect(303, target.toString());
+      return;
+    }
+    target.searchParams.set("code", issued.code);
+    if (state) target.searchParams.set("state", state);
+    res.redirect(303, target.toString());
   });
 
   // OAuth 2.1 token endpoint (CTL-AUTH-001, CTL-SESS-001)
