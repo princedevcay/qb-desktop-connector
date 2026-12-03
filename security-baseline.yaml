@@ -1,6 +1,6 @@
 schema_version: "2.3"
-baseline_version: "0.2.0"
-record_digest: "fee90c9d8991ac0f8eb7cc925644db4492095e28a138fd6c7b0d24d9f87b9b14"
+baseline_version: "0.3.0"
+record_digest: "719072b26d9a57122b3979a7ef360b7717992b0f8600a30660311afe05e8a188"
 project:
   id: "PRJ-QBD-001"
   name: "QuickBooks Desktop Connector"
@@ -619,8 +619,8 @@ decisions:
     status: "DECIDED"
     blocks_approval: true
     owner: "PrinceCaleb.dev owner"
-    decision: "Mark accounting confidentiality regime APPLICABLE and restrict initial pilot to synthetic/test .QBW files until written practice and client consent is confirmed."
-    decided_at: "2026-12-03T10:14:25Z"
+    decision: "Mark accounting confidentiality regime APPLICABLE; authorise a time-boxed 14-day single-practice real-client pilot (ending 2026-12-17T12:00:00Z per CHG-002) gated by WebAuthn passkey sign-in, explicit practice disclosure acceptance, automatic end-of-pilot cryptographic wipe, and zero real client details in GitHub."
+    decided_at: "2026-12-03T11:57:47Z"
     options:
       - "Confirm accounting practice has client engagement coverage / DPA for encrypted cloud snapshot + Anthropic Claude processing and mark regulatory entry APPLICABLE"
       - "Restrict pilot to synthetic/test .QBW files until legal/professional sign-off is obtained"
@@ -640,8 +640,8 @@ evidence:
   - id: "EVD-001"
     type: "OWNER_APPROVAL"
     status: "PASSED"
-    description: "Explicit owner re-approval of security-baseline.yaml v0.2.0 following CHG-001 (AWS region change from eu-west-2 to eu-west-1)."
-    observed_at: "2026-12-03T11:06:32Z"
+    description: "Explicit owner approval of security-baseline.yaml v0.3.0 following CHG-002 (14-day real-client pilot with WebAuthn passkey sign-in and automatic end-of-pilot wipe)."
+    observed_at: "2026-12-03T12:33:02Z"
     observer: "PrinceCaleb.dev owner"
     location: "security-baseline.yaml#approval"
   - id: "EVD-002"
@@ -663,9 +663,9 @@ monitoring:
     provider: "NONE"
     owner: "PrinceCaleb.dev owner"
     configuration_status: "NOT_CONFIGURED"
-    baseline_version: "0.2.0"
+    baseline_version: "0.3.0"
     record_digest: null
-    environments: ["development", "staging", "production:pilot-synthetic-only"]
+    environments: ["development", "staging", "production:pilot-real-14day"]
     handed_off_at: null
     acknowledged_at: null
   signals:
@@ -812,14 +812,14 @@ ai_profile:
 approval:
   decision: "APPROVED"
   approver: "PrinceCaleb.dev owner"
-  approved_at: "2026-12-03T11:06:32Z"
-  baseline_version: "0.2.0"
-  record_digest: "fee90c9d8991ac0f8eb7cc925644db4492095e28a138fd6c7b0d24d9f87b9b14"
+  approved_at: "2026-12-03T12:33:02Z"
+  baseline_version: "0.3.0"
+  record_digest: "719072b26d9a57122b3979a7ef360b7717992b0f8600a30660311afe05e8a188"
   scope:
     - "development"
     - "staging"
-    - "production:pilot-synthetic-only"
-  expires_at: null
+    - "production:pilot-real-14day"
+  expires_at: "2026-12-17T12:00:00Z"
 changes:
   - id: "CHG-001"
     type: "MODIFIED"
@@ -830,3 +830,12 @@ changes:
     reason: "AWS Organizations SCP p-z56hyfvk explicitly denies eu-west-2; eu-west-1 is allowed, already CDK-bootstrapped, and matches Mail Connector (EU EEA with UK adequacy)."
     affected_ids: ["DEC-001", "CTL-CONFIG-001"]
     proposed_at: "2026-12-03T11:03:06Z"
+  - id: "CHG-002"
+    type: "MODIFIED"
+    material: true
+    status: "APPROVED"
+    security_impact: "HIGH"
+    summary: "Widen approval scope from synthetic-only to a time-boxed 14-day real-client pilot (ending 2026-12-17T12:00:00Z) in a dedicated isolated AWS eu-west-1 stack."
+    reason: "Accountant requested testing with real client .QBW books similar to the 14-day Mail Connector pilot. Compensating controls added: WebAuthn passkey registration & sign-in (CTL-AUTH-001), automatic 14-day pilot expiry wiping S3 snapshots and revoking all tokens, dedicated isolated stack, and zero client details in the public repository."
+    affected_ids: ["DEC-003", "CTL-AUTH-001", "CTL-DATA-001", "CTL-REC-001"]
+    proposed_at: "2026-12-03T11:57:47Z"

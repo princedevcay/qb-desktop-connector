@@ -17,6 +17,7 @@ export interface PracticeConnectorStackProps extends cdk.StackProps {
   practiceId: string;
   pilotSyntheticOnly?: boolean;
   operatorTokenHash?: string;
+  pilotEndsAt?: string;
 }
 
 /**
@@ -104,6 +105,7 @@ export class PracticeConnectorStack extends cdk.Stack {
         AWS_TABLE_NAME: this.metadataTable.tableName,
         AWS_SNAPSHOTS_BUCKET: this.snapshotsBucket.bucketName,
         ...(props.operatorTokenHash ? { OPERATOR_TOKEN_HASH: props.operatorTokenHash } : {}),
+        ...(props.pilotEndsAt ? { PILOT_ENDS_AT: props.pilotEndsAt } : {}),
       },
     });
 

@@ -159,4 +159,68 @@ describe("Practice Console (Ledger Studio) — Setup, Session & CSRF Suite", () 
     const loc = approvePost.headers.get("location") ?? "";
     assert.match(loc, /^https:\/\/claude\.ai\/api\/mcp\/auth_callback\?code=.+&state=xyz123$/);
   });
+
+  it("CTL-AUTH-001: issues WebAuthn passkey registration options only after disclosure acceptance", async () => {
+    const { setup_token } = store.createSetupLink(600_000, fixedNow);
+    const noDisc = await fetch(`${baseUrl}/setup/${setup_token}/passkey/options`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ accept_disclosure: false }),
+    });
+    assert.equal(noDisc.status, 400);
+
+    const okOpt = await fetch(`${baseUrl}/setup/${setup_token}/passkey/options`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ accept_disclosure: true }),
+    });
+    assert.equal(okOpt.status, 200);
+    const data = (await okOpt.json()) as { challenge_id: string; options: { challenge: string; rp: { id: string } } };
+    assert(data.challenge_id.length > 10);
+    assert(data.options.challenge.length > 20);
+
+    const jsRes = await fetch(`${baseUrl}/assets/passkey.js`);
+    assert.equal(jsRes.status, 200);
+  });
+
+  it("CHG-002: 14-day pilot expiry automatically wipes snapshots, blocks access (410), and reports ended to operator", async () => {
+    const expiredNow = new Date("2026-12-17T12:00:01Z");
+    const cipher = new LocalAesGcmCipher(crypto.randomBytes(32), "pilot-expiry-test");
+    const expStore = new MemoryConnectorStore({
+      practiceId: "pilot-expiry-test",
+      cipher,
+      operatorTokenHash: hashToken("op_expiry_test_12345"),
+      pilotEndsAt: "2026-12-17T12:00:00Z",
+    });
+    expStore.registerCompany("client_a", "Client A", new Date("2026-12-03T12:00:00Z"));
+    const expApp = createConnectorApp({
+      baseUrl: "http://127.0.0.1",
+      store: expStore,
+      oauth: new OAuthService(expStore),
+      nowFn: () => expiredNow,
+    });
+    const expSrv = http.createServer(expApp);
+    await new Promise<void>((r) => expSrv.listen(0, "127.0.0.1", () => r()));
+    const addr = expSrv.address();
+    assert(addr && typeof addr === "object");
+    const expUrl = `http://127.0.0.1:${addr.port}`;
+    try {
+      const htmlRes = await fetch(`${expUrl}/`);
+      assert.equal(htmlRes.status, 410);
+      assert.match(await htmlRes.text(), /This pilot has ended/);
+
+      const mcpRes = await fetch(`${expUrl}/mcp`, { method: "POST" });
+      assert.equal(mcpRes.status, 410);
+
+      const opRes = await fetch(`${expUrl}/operator/status`, {
+        headers: { Authorization: "Bearer op_expiry_test_12345" },
+      });
+      assert.equal(opRes.status, 200);
+      const opJson = (await opRes.json()) as { status: string; pilot_ended_wiped: boolean };
+      assert.equal(opJson.status, "ended");
+      assert.equal(opJson.pilot_ended_wiped, true);
+    } finally {
+      await new Promise<void>((r) => expSrv.close(() => r()));
+    }
+  });
 });

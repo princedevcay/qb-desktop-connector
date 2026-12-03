@@ -12,6 +12,7 @@ const kmsKeyId = process.env.AWS_KMS_KEY_ID;
 const tableName = process.env.AWS_TABLE_NAME;
 const snapshotsBucket = process.env.AWS_SNAPSHOTS_BUCKET;
 const operatorTokenHash = process.env.OPERATOR_TOKEN_HASH ?? hashToken(randomToken(32));
+const pilotEndsAt = process.env.PILOT_ENDS_AT ?? null;
 
 const cipher = kmsKeyId
   ? new AwsKmsEnvelopeCipher({ keyId: kmsKeyId, practiceId, region })
@@ -27,6 +28,7 @@ const store = new MemoryConnectorStore({
   cipher,
   operatorTokenHash,
   persistence: persistence ?? undefined,
+  pilotEndsAt,
 });
 
 const oauth = new OAuthService(store);

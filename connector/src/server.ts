@@ -2,6 +2,12 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import {
+  generateAuthenticationOptions,
+  generateRegistrationOptions,
+  verifyAuthenticationResponse,
+  verifyRegistrationResponse,
+} from "@simplewebauthn/server";
 import express, { type Request, type Response, type NextFunction } from "express";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { z } from "zod";
@@ -17,7 +23,13 @@ import {
   SyncUploadRequestSchema,
 } from "./schemas.ts";
 import type { ConsoleSessionRecord, MemoryConnectorStore } from "./store.ts";
-import { renderOAuthConsentHtml, renderPracticeConsoleHtml, renderSetupPageHtml } from "./ui/templates.ts";
+import {
+  renderOAuthConsentHtml,
+  renderPilotEndedHtml,
+  renderPracticeConsoleHtml,
+  renderSetupPageHtml,
+  renderSignInPageHtml,
+} from "./ui/templates.ts";
 
 const currentDir =
   typeof __dirname === "string"
@@ -25,6 +37,7 @@ const currentDir =
     : path.dirname(fileURLToPath(import.meta.url));
 const CONSOLE_CSS = fs.readFileSync(path.join(currentDir, "ui", "console.css"), "utf8");
 const CONSOLE_JS = fs.readFileSync(path.join(currentDir, "ui", "console.js"), "utf8");
+const PASSKEY_JS = fs.readFileSync(path.join(currentDir, "ui", "passkey.js"), "utf8");
 
 function parseCookies(header: string | undefined): Record<string, string> {
   const out: Record<string, string> = {};
@@ -106,6 +119,172 @@ export function createConnectorApp(opts: AppOptions): express.Express {
     res.type("application/javascript; charset=utf-8").send(CONSOLE_JS);
   });
 
+  app.get("/assets/passkey.js", (_req, res) => {
+    res.type("application/javascript; charset=utf-8").send(PASSKEY_JS);
+  });
+
+  // 14-day pilot expiry & auto-wipe guard (CHG-002, CTL-DATA-001)
+  app.use(async (req: Request, res: Response, next: NextFunction) => {
+    if (req.path.startsWith("/operator/") || req.path.startsWith("/assets/")) {
+      next();
+      return;
+    }
+    const ended = await opts.store.enforcePilotExpiry(nowFn());
+    if (ended) {
+      if (req.path.startsWith("/api/") || req.path.startsWith("/mcp") || req.path.startsWith("/sync/") || req.path.startsWith("/oauth/token")) {
+        res.status(410).json({ error: "pilot_ended", message: "This pilot has ended and stored snapshots have been wiped." });
+      } else {
+        res.status(410).type("text/html; charset=utf-8").send(renderPilotEndedHtml());
+      }
+      return;
+    }
+    next();
+  });
+
+  function setSessionCookie(res: Response, sessionToken: string): void {
+    const isHttps = opts.baseUrl.startsWith("https://");
+    const cookieParts = [
+      `qbd_session=${encodeURIComponent(sessionToken)}`,
+      "Path=/",
+      "HttpOnly",
+      "SameSite=Lax",
+      "Max-Age=28800",
+    ];
+    if (isHttps) cookieParts.push("Secure");
+    res.setHeader("Set-Cookie", cookieParts.join("; "));
+  }
+
+  const baseUrlObj = new URL(opts.baseUrl);
+  const rpID = baseUrlObj.hostname;
+  const expectedOrigin = baseUrlObj.origin;
+
+  // WebAuthn passkey registration during single-use setup (CTL-AUTH-001)
+  app.post("/setup/:token/passkey/options", async (req, res) => {
+    const now = nowFn();
+    if (!opts.store.isSetupLinkValid(req.params.token, now)) {
+      res.status(410).json({ error: "This setup link is no longer active." });
+      return;
+    }
+    const body = req.body as Record<string, unknown>;
+    if (body.accept_disclosure !== true) {
+      res.status(400).json({ error: "Disclosure acceptance is required." });
+      return;
+    }
+    const options = await generateRegistrationOptions({
+      rpName: "Opskeep QuickBooks Connector",
+      rpID,
+      userName: `practice-${opts.store.practiceId}`,
+      attestationType: "none",
+      authenticatorSelection: { residentKey: "preferred", userVerification: "preferred" },
+    });
+    const challenge_id = opts.store.saveWebAuthnChallenge(options.challenge, "register", req.params.token, now);
+    res.json({ challenge_id, options });
+  });
+
+  app.post("/setup/:token/passkey/verify", async (req, res) => {
+    const now = nowFn();
+    const body = req.body as { challenge_id?: string; credential?: any };
+    const ch = body.challenge_id ? opts.store.consumeWebAuthnChallenge(body.challenge_id, "register", now) : null;
+    if (!ch || !body.credential || !opts.store.isSetupLinkValid(req.params.token, now)) {
+      res.status(400).json({ error: "Passkey setup expired. Reload the page and try again." });
+      return;
+    }
+    try {
+      const verification = await verifyRegistrationResponse({
+        response: body.credential,
+        expectedChallenge: ch.challenge,
+        expectedOrigin,
+        expectedRPID: rpID,
+      });
+      if (!verification.verified || !verification.registrationInfo) {
+        res.status(400).json({ error: "Passkey verification failed." });
+        return;
+      }
+      const { credential } = verification.registrationInfo;
+      opts.store.savePasskey(
+        {
+          id: credential.id,
+          public_key_b64: Buffer.from(credential.publicKey).toString("base64"),
+          counter: credential.counter,
+          transports: credential.transports,
+          registered_at: now.toISOString(),
+        },
+        now,
+      );
+      const created = opts.store.completeSetup(req.params.token, now);
+      if (!created) {
+        res.status(410).json({ error: "Setup link already used." });
+        return;
+      }
+      setSessionCookie(res, created.session_token);
+      res.json({ ok: true });
+    } catch {
+      res.status(400).json({ error: "Passkey verification failed." });
+    }
+  });
+
+  // Passkey Sign-In for returning Practice Console & Claude OAuth sessions (CTL-AUTH-001)
+  app.get("/signin", (req, res) => {
+    if (!opts.store.passkey) {
+      res.status(401).type("text/html; charset=utf-8").send(renderSetupPageHtml("", false));
+      return;
+    }
+    res.type("text/html; charset=utf-8").send(renderSignInPageHtml(String(req.query.next ?? "/")));
+  });
+
+  app.post("/signin/passkey/options", async (_req, res) => {
+    if (!opts.store.passkey) {
+      res.status(401).json({ error: "No passkey registered yet." });
+      return;
+    }
+    const now = nowFn();
+    const options = await generateAuthenticationOptions({
+      rpID,
+      userVerification: "preferred",
+      allowCredentials: [{ id: opts.store.passkey.id }],
+    });
+    const challenge_id = opts.store.saveWebAuthnChallenge(options.challenge, "authenticate", undefined, now);
+    res.json({ challenge_id, options });
+  });
+
+  app.post("/signin/passkey/verify", async (req, res) => {
+    if (!opts.store.passkey) {
+      res.status(401).json({ error: "No passkey registered." });
+      return;
+    }
+    const now = nowFn();
+    const body = req.body as { challenge_id?: string; credential?: any };
+    const ch = body.challenge_id ? opts.store.consumeWebAuthnChallenge(body.challenge_id, "authenticate", now) : null;
+    if (!ch || !body.credential) {
+      res.status(400).json({ error: "Sign-in expired. Please try again." });
+      return;
+    }
+    try {
+      const verification = await verifyAuthenticationResponse({
+        response: body.credential,
+        expectedChallenge: ch.challenge,
+        expectedOrigin,
+        expectedRPID: rpID,
+        credential: {
+          id: opts.store.passkey.id,
+          publicKey: new Uint8Array(Buffer.from(opts.store.passkey.public_key_b64, "base64")),
+          counter: opts.store.passkey.counter,
+        },
+      });
+      if (!verification.verified) {
+        res.status(401).json({ error: "Passkey verification failed." });
+        return;
+      }
+      opts.store.updatePasskeyCounter(verification.authenticationInfo.newCounter);
+      const created = opts.store.createConsoleSession(now);
+      setSessionCookie(res, created.session_token);
+      opts.store.audit.record({ actor: "accountant", action: "passkey.signin", outcome: "allowed", now });
+      res.json({ ok: true });
+    } catch {
+      res.status(401).json({ error: "Passkey verification failed." });
+    }
+  });
+
   // Single-use setup link flow (FLW-001, PG-007, PG-013)
   app.get("/setup/:token", (req, res) => {
     const valid = opts.store.isSetupLinkValid(req.params.token, nowFn());
@@ -160,6 +339,10 @@ export function createConnectorApp(opts: AppOptions): express.Express {
     const cookies = parseCookies(req.headers.cookie);
     const sess = cookies.qbd_session ? opts.store.authenticateConsoleSession(cookies.qbd_session, nowFn()) : null;
     if (!sess) {
+      if (opts.store.passkey) {
+        res.redirect(303, "/signin?next=%2F");
+        return;
+      }
       res.status(401).type("text/html; charset=utf-8").send(renderSetupPageHtml("", false));
       return;
     }
@@ -265,6 +448,10 @@ export function createConnectorApp(opts: AppOptions): express.Express {
     const cookies = parseCookies(req.headers.cookie);
     const sess = cookies.qbd_session ? opts.store.authenticateConsoleSession(cookies.qbd_session, nowFn()) : null;
     if (!sess) {
+      if (opts.store.passkey) {
+        res.redirect(303, `/signin?next=${encodeURIComponent(req.originalUrl)}`);
+        return;
+      }
       res.status(401).type("text/html; charset=utf-8").send(renderSetupPageHtml("", false));
       return;
     }
@@ -456,8 +643,9 @@ export function createConnectorApp(opts: AppOptions): express.Express {
     return true;
   }
 
-  app.get("/operator/status", (req, res) => {
+  app.get("/operator/status", async (req, res) => {
     if (!requireOperator(req, res)) return;
+    await opts.store.enforcePilotExpiry(nowFn());
     const companies = opts.store.listCompanies();
     const latestSync = companies
       .map((c) => c.last_synced_at)
@@ -466,7 +654,10 @@ export function createConnectorApp(opts: AppOptions): express.Express {
       .at(-1) ?? null;
 
     res.json({
-      status: opts.store.paused ? "paused" : "working",
+      status: opts.store.isPilotEnded(nowFn()) ? "ended" : opts.store.paused ? "paused" : "working",
+      pilot_ends_at: opts.store.pilotEndsAt,
+      pilot_ended_wiped: opts.store.pilotEndedWiped,
+      passkey_registered: Boolean(opts.store.passkey),
       paused_at: opts.store.pausedAt,
       permissions: opts.store.permissions,
       registered_company_count: companies.length,
