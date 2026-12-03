@@ -1,6 +1,6 @@
 schema_version: "2.3"
-baseline_version: "0.1.0"
-record_digest: "dfc2436d925da0cce4ea088467ff585bff546bc3077fbccbbbc9512211ecda19"
+baseline_version: "0.2.0"
+record_digest: "fee90c9d8991ac0f8eb7cc925644db4492095e28a138fd6c7b0d24d9f87b9b14"
 project:
   id: "PRJ-QBD-001"
   name: "QuickBooks Desktop Connector"
@@ -65,7 +65,7 @@ lifecycle:
   production_posture: "ELIGIBLE_WHEN_APPROVED"
   spike_expires_at: null
   development_lock: "UNLOCKED"
-  deployment_lock: "LOCKED"
+  deployment_lock: "UNLOCKED"
 classification_levels: [PUBLIC, INTERNAL, CONFIDENTIAL, SENSITIVE, RESTRICTED]
 assets:
   - id: "AST-001"
@@ -457,8 +457,8 @@ controls:
     owner: "PrinceCaleb.dev owner"
     component_ids: ["CMP-002", "CMP-004", "CMP-005"]
     refs: ["OWASP-T10-2025:A02", "CISA-SBD:SECURE-DEFAULTS", "SSDF-1.1:PW.9", "ASVS-5.0:V13"]
-    requirement: "Deploy one isolated AWS stack per practice in eu-west-2 (London) per DEC-001 with private data stores (no public DB/S3 access), read-only tools only, and all optional permission groups off until explicitly enabled."
-    acceptance: "IaC inspection verifies eu-west-2 deployment, zero public storage endpoints, and default-off optional permissions."
+    requirement: "Deploy one isolated AWS stack per practice in eu-west-1 (Ireland) per DEC-001 / CHG-001 with private data stores (no public DB/S3 access), read-only tools only, and all optional permission groups off until explicitly enabled."
+    acceptance: "IaC inspection verifies eu-west-1 deployment, zero public storage endpoints, and default-off optional permissions."
     evidence_ids: ["EVD-003"]
   - id: "CTL-DATA-001"
     domain: "DATA"
@@ -595,8 +595,8 @@ decisions:
     status: "DECIDED"
     blocks_approval: true
     owner: "PrinceCaleb.dev owner"
-    decision: "AWS eu-west-2 (London) for UK data residency."
-    decided_at: "2026-12-03T10:14:25Z"
+    decision: "AWS eu-west-1 (Ireland) per CHG-001 — AWS Org SCP p-z56hyfvk denies eu-west-2; eu-west-1 is allowed and already CDK-bootstrapped, matching Mail Connector."
+    decided_at: "2026-12-03T11:03:06Z"
     options:
       - "AWS eu-west-1 (Ireland) — matches Mail Connector (DEC-003)"
       - "AWS eu-west-2 (London) — UK data residency for UK accounting practices"
@@ -640,8 +640,8 @@ evidence:
   - id: "EVD-001"
     type: "OWNER_APPROVAL"
     status: "PASSED"
-    description: "Explicit owner approval of security-baseline.yaml v0.1.0 after resolving DEC-001, DEC-002, and DEC-003."
-    observed_at: "2026-12-03T10:20:10Z"
+    description: "Explicit owner re-approval of security-baseline.yaml v0.2.0 following CHG-001 (AWS region change from eu-west-2 to eu-west-1)."
+    observed_at: "2026-12-03T11:06:32Z"
     observer: "PrinceCaleb.dev owner"
     location: "security-baseline.yaml#approval"
   - id: "EVD-002"
@@ -663,7 +663,7 @@ monitoring:
     provider: "NONE"
     owner: "PrinceCaleb.dev owner"
     configuration_status: "NOT_CONFIGURED"
-    baseline_version: "0.1.0"
+    baseline_version: "0.2.0"
     record_digest: null
     environments: ["development", "staging", "production:pilot-synthetic-only"]
     handed_off_at: null
@@ -812,12 +812,21 @@ ai_profile:
 approval:
   decision: "APPROVED"
   approver: "PrinceCaleb.dev owner"
-  approved_at: "2026-12-03T10:20:10Z"
-  baseline_version: "0.1.0"
-  record_digest: "dfc2436d925da0cce4ea088467ff585bff546bc3077fbccbbbc9512211ecda19"
+  approved_at: "2026-12-03T11:06:32Z"
+  baseline_version: "0.2.0"
+  record_digest: "fee90c9d8991ac0f8eb7cc925644db4492095e28a138fd6c7b0d24d9f87b9b14"
   scope:
     - "development"
     - "staging"
     - "production:pilot-synthetic-only"
   expires_at: null
-changes: []
+changes:
+  - id: "CHG-001"
+    type: "MODIFIED"
+    material: true
+    status: "APPROVED"
+    security_impact: "LOW"
+    summary: "Change AWS hosting region from eu-west-2 (London) to eu-west-1 (Ireland)."
+    reason: "AWS Organizations SCP p-z56hyfvk explicitly denies eu-west-2; eu-west-1 is allowed, already CDK-bootstrapped, and matches Mail Connector (EU EEA with UK adequacy)."
+    affected_ids: ["DEC-001", "CTL-CONFIG-001"]
+    proposed_at: "2026-12-03T11:03:06Z"

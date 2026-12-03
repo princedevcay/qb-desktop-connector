@@ -4,17 +4,17 @@ import * as cdk from "aws-cdk-lib";
 import { Match, Template } from "aws-cdk-lib/assertions";
 import { PracticeConnectorStack } from "../lib/practice-stack.ts";
 
-describe("PracticeConnectorStack (AWS eu-west-2)", () => {
+describe("PracticeConnectorStack (AWS eu-west-1)", () => {
   const app = new cdk.App();
   const stack = new PracticeConnectorStack(app, "OpskeepQbd-pilot-test", {
     practiceId: "pilot-test",
     pilotSyntheticOnly: true,
-    env: { account: "111122223333", region: "eu-west-2" },
+    env: { account: "111122223333", region: "eu-west-1" },
   });
   const template = Template.fromStack(stack);
 
-  it("DEC-001: targets eu-west-2 (London)", () => {
-    assert.equal(stack.region, "eu-west-2");
+  it("DEC-001 / CHG-001: targets eu-west-1 (Ireland)", () => {
+    assert.equal(stack.region, "eu-west-1");
   });
 
   it("CTL-CRYPTO-001: provisions dedicated KMS key with key rotation enabled", () => {

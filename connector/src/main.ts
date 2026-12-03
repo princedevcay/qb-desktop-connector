@@ -12,7 +12,7 @@ const cipher = process.env.AWS_KMS_KEY_ID
   ? new AwsKmsEnvelopeCipher({
       keyId: process.env.AWS_KMS_KEY_ID,
       practiceId,
-      region: process.env.AWS_REGION ?? "eu-west-2",
+      region: process.env.AWS_REGION ?? "eu-west-1",
     })
   : new LocalAesGcmCipher(crypto.randomBytes(32), practiceId);
 
