@@ -1,0 +1,823 @@
+schema_version: "2.3"
+baseline_version: "0.1.0"
+record_digest: "dfc2436d925da0cce4ea088467ff585bff546bc3077fbccbbbc9512211ecda19"
+project:
+  id: "PRJ-QBD-001"
+  name: "QuickBooks Desktop Connector"
+  purpose: "Private, standalone per-practice cloud MCP connector and 32-bit Windows tray sync agent enabling an accountant using QuickBooks Premier 2020 Accountant on a personal laptop to query multiple allow-listed client .QBW files from Claude web and mobile 24/7, strictly read-only in v1."
+  owner: "PrinceCaleb.dev owner"
+  executive_sponsor: "PrinceCaleb.dev owner"
+  intake:
+    constraint:
+      statement: "Accountants using QuickBooks Desktop (such as Premier 2020 Accountant on a personal Windows laptop) have no cloud API and Composio only supports QuickBooks Online, so Claude on web and mobile cannot reach their clients' books or work when the laptop is off."
+      evidence: "The user runs QuickBooks Premier 2020 Accountant on a personal Windows laptop for multiple client company files (.QBW). Composio's QuickBooks toolkit only connects to QuickBooks Online."
+    forces:
+      push: "Having to be at the Windows laptop and manually open each client's QuickBooks Desktop file to look up invoices, bills, or financial reports."
+      pull: "Ask Claude about any approved client's books (invoices, bills, P&L, balance sheet, general ledger, customers, vendors) from web or mobile 24/7, even when the laptop is off."
+      anxiety: "Storing multiple clients' financial data in the cloud; accidentally syncing or mixing up two clients' .QBW files; Claude posting unreviewed write entries to a live ledger."
+      habit: "Opening QuickBooks Premier 2020 Accountant on the Windows laptop and pulling reports or looking up transactions by hand."
+    existing_assets:
+      - "Opskeep Mail Connector pattern (private per-client cloud MCP, OAuth + passkey, AWS KMS, operator status/pause dashboard)"
+      - "Intuit local QuickBooks Desktop SDK (QBXMLRP2)"
+      - "Composio's QuickBooks Online tool set as functional reference"
+    bet:
+      belief: "accountants on QuickBooks Desktop will use Claude on web and mobile across their clients if each .QBW file is explicitly allow-listed, encrypted in a private connector, and clearly shows when it was last synced"
+      wager: "a few weeks"
+      expected_outcome: "Accountants on QuickBooks Desktop can query approved clients' books from Claude web and mobile 24/7, with strict client separation and controlled permissions"
+      leading_indicator: "time saved, retention or repeat use, and fewer errors or incidents"
+    outcomes:
+      - "Accountants on QuickBooks Desktop can query approved clients' books from Claude web and mobile 24/7, with strict client separation and controlled permissions"
+      - "No client company file is synced or queried without explicit allow-listing and visible data-freshness timestamps"
+    rejected_options:
+      - option: "Practice Desk: Structured, compact and table-led for high-volume practices."
+        reason: "Feels more utilitarian and less warm/friendly; tighter rows require more care on mobile screens."
+      - option: "Quiet Vault: Minimal guided setup and sign-in, with everything else inside Claude."
+        reason: "Faster to build and smaller attack surface, but harder to monitor sync health across many client .QBW files or review queued writes without a sidebar workspace."
+      - option: "Live-only Windows bridge with zero cloud storage."
+        reason: "Cannot answer Claude web or mobile queries when the accountant's personal laptop is closed or offline."
+      - option: "QuickBooks Web Connector (QBWC) direct SOAP polling."
+        reason: "1-5 minute polling latency breaks live Claude MCP tool calls and still requires a cloud store to serve offline queries."
+  regulatory_context:
+    - regime: "UK GDPR and Data Protection Act 2018"
+      status: "APPLICABLE"
+      notes: "Synced client customer/vendor records, invoices, and contact details contain personal data of UK individuals and sole traders processed in the cloud and transmitted to Anthropic Claude."
+    - regime: "Accounting practice confidentiality and client engagement terms (e.g., ICAEW / ACCA / client DPA)"
+      status: "APPLICABLE"
+      notes: "Applies to real client .QBW books. Per DEC-003, initial pilot is restricted to synthetic/test .QBW files until written practice and client consent is confirmed."
+    - regime: "PCI-DSS"
+      status: "NOT_APPLICABLE"
+      notes: "Read-only accounting connector; no payment card processing, cardholder data storage, or payment initiation occurs."
+risk:
+  tier: "HIGH"
+  mode: "FULL"
+  rationale:
+    - "Stores encrypted read-only snapshots of multiple accounting clients' confidential financial books (invoices, bills, P&L, balance sheet, general ledger, customer/vendor details) in a cloud data store."
+    - "Multi-client .QBW files share one practice connector; cross-client confusion or unauthorized sync would be a severe confidentiality breach."
+    - "Exposes financial records to a third-party AI assistant (Claude) via MCP, introducing prompt injection, over-trust, and data exfiltration risks."
+    - "Installs a 32-bit Windows tray sync agent on a personal laptop with local QuickBooks Desktop SDK (QBXMLRP2) access."
+  likely_production_tier: null
+  assurance:
+    asvs_level: "L2"
+    slsa_build_level: 2
+    slsa_source_level: 3
+lifecycle:
+  status: "APPROVED"
+  production_posture: "ELIGIBLE_WHEN_APPROVED"
+  spike_expires_at: null
+  development_lock: "UNLOCKED"
+  deployment_lock: "LOCKED"
+classification_levels: [PUBLIC, INTERNAL, CONFIDENTIAL, SENSITIVE, RESTRICTED]
+assets:
+  - id: "AST-001"
+    name: "Synced client accounting snapshots"
+    classification: "RESTRICTED"
+    owner: "PrinceCaleb.dev owner"
+    description: "Encrypted read-only copies of allow-listed .QBW company files: Chart of Accounts, Customers, Vendors, Invoices, Bills, Journal Entries, and QuickBooks financial reports (P&L, Balance Sheet, Trial Balance, General Ledger, Aging)."
+    retention: "Kept only while the practice connector and client file are active; wiped immediately when a client file is removed or a pilot ends."
+  - id: "AST-002"
+    name: "Practice passkey credentials and OAuth/agent tokens"
+    classification: "RESTRICTED"
+    owner: "PrinceCaleb.dev owner"
+    description: "WebAuthn passkey public keys, hashed OAuth refresh/access tokens, hashed Windows agent device credentials, and operator token hash."
+    retention: "Deleted on revocation, unpairing, or connector teardown."
+  - id: "AST-003"
+    name: "Allow-list registry and sync metadata"
+    classification: "CONFIDENTIAL"
+    owner: "PrinceCaleb.dev owner"
+    description: "Approved client company IDs, display names, hashed/scoped .QBW identifiers, permission switches, and per-company last-synced timestamps."
+    retention: "Deleted on connector teardown."
+  - id: "AST-004"
+    name: "Tamper-evident activity and sync audit log"
+    classification: "INTERNAL"
+    owner: "PrinceCaleb.dev owner"
+    description: "Append-only hash-chained log of sign-ins, permission changes, sync runs, MCP tool invocations, and pauses. Never contains financial amounts, line items, or customer/vendor names."
+    retention: "90 days for pilot; configurable per practice agreement."
+components:
+  - id: "CMP-001"
+    name: "Practice Console & OAuth Sign-In Web UI"
+    type: "web_app"
+    exposure: "INTERNET"
+    owner: "PrinceCaleb.dev owner"
+    description: "Ledger Studio web UI (setup, passkey sign-in, Claude OAuth consent, client allow-list status, sync freshness, read-only permissions, pause/unpair)."
+  - id: "CMP-002"
+    name: "Private Cloud MCP & Sync API"
+    type: "api_service"
+    exposure: "INTERNET"
+    owner: "PrinceCaleb.dev owner"
+    description: "Per-practice AWS-hosted HTTPS service serving MCP read-only QuickBooks tools to Claude, receiving authenticated encrypted sync uploads from the Windows agent, and exposing operator status/pause endpoints."
+  - id: "CMP-003"
+    name: "32-bit Windows Tray Sync Agent"
+    type: "desktop_agent"
+    exposure: "PRIVATE"
+    owner: "PrinceCaleb.dev owner"
+    description: "32-bit (x86) Windows tray utility on the accountant's laptop that queries only allow-listed .QBW files via local Intuit QBSDK (QBXMLRP2) and pushes encrypted deltas outbound over TLS."
+  - id: "CMP-004"
+    name: "Encrypted Snapshot & Metadata Store"
+    type: "database"
+    exposure: "PRIVATE"
+    owner: "PrinceCaleb.dev owner"
+    description: "Per-practice private AWS data store holding client-partitioned accounting snapshots, settings, token hashes, and hash-chained activity logs."
+  - id: "CMP-005"
+    name: "Dedicated AWS KMS Key & Secrets Store"
+    type: "kms"
+    exposure: "PRIVATE"
+    owner: "PrinceCaleb.dev owner"
+    description: "Per-practice dedicated AWS KMS key encrypting snapshots (envelope encryption per company_id) and signing/protecting service secrets."
+  - id: "CMP-006"
+    name: "Local Operator Status Dashboard"
+    type: "operator_tool"
+    exposure: "PRIVATE"
+    owner: "PrinceCaleb.dev owner"
+    description: "Localhost-only (127.0.0.1) operator dashboard showing practice connector health, last laptop sync, action counts, and instant pause without financial figures or client names."
+  - id: "CMP-007"
+    name: "QuickBooks Premier 2020 Accountant (.QBW files)"
+    type: "third_party_desktop"
+    exposure: "PRIVATE"
+    owner: "Accounting practice"
+    description: "Local 32-bit Windows QuickBooks Desktop 2020 application and client .QBW company files on the accountant's personal laptop."
+  - id: "CMP-008"
+    name: "Anthropic Claude (Web, Mobile, Desktop, Code)"
+    type: "ai_client"
+    exposure: "THIRD_PARTY"
+    ai_capability: true
+    owner: "Third party (Anthropic)"
+    description: "The accountant's AI assistant calling read-only MCP tools. Treated as untrusted by the connector."
+  - id: "CMP-009"
+    name: "CI/CD and Release Signing Pipeline"
+    type: "ci_cd"
+    exposure: "THIRD_PARTY"
+    owner: "PrinceCaleb.dev owner"
+    description: "GitHub Actions build, scan, SBOM, SLSA provenance, and Windows agent code-signing/checksum release pipeline."
+trust_boundaries:
+  - id: "TB-001"
+    name: "Accountant browser to Practice Console"
+    description: "Internet HTTPS boundary; authenticated via WebAuthn passkey and short-lived HttpOnly session cookies."
+    components: ["CMP-001", "CMP-002"]
+  - id: "TB-002"
+    name: "Anthropic Claude to Private MCP Endpoint"
+    description: "Internet HTTPS boundary; OAuth 2.1 + PKCE bearer tokens scoped to read-only tools and approved company IDs. Claude output and tool arguments are untrusted."
+    components: ["CMP-008", "CMP-002"]
+  - id: "TB-003"
+    name: "Windows Tray Agent to Cloud Sync API"
+    description: "Outbound-only TLS 1.3 from personal laptop to per-practice sync endpoint; authenticated with per-device asymmetric/rotated bearer credential bound to device ID."
+    components: ["CMP-003", "CMP-002"]
+  - id: "TB-004"
+    name: "Windows Tray Agent to Local QuickBooks Desktop 2020"
+    description: "Local Windows COM/QBXMLRP2 boundary gated by QuickBooks Admin Application Certificate and explicit .QBW company-ID allow-list."
+    components: ["CMP-003", "CMP-007"]
+  - id: "TB-005"
+    name: "Cloud MCP Service to Private AWS Data & KMS"
+    description: "Private AWS IAM least-privilege boundary; per-company envelope encryption and strict tenant-keyed queries."
+    components: ["CMP-002", "CMP-004", "CMP-005"]
+  - id: "TB-006"
+    name: "Local Operator Dashboard to Operator Endpoints"
+    description: "Internet HTTPS boundary restricted to /operator/status and /operator/pause authenticated by high-entropy per-connector operator token hash."
+    components: ["CMP-006", "CMP-002"]
+data_flows:
+  - id: "FLW-001"
+    name: "Practice setup, passkey registration, and laptop pairing"
+    source: "CMP-001"
+    destination: "CMP-002"
+    assets: ["AST-002", "AST-003"]
+    boundaries: ["TB-001", "TB-005"]
+    classification: "RESTRICTED"
+    description: "Accountant opens single-use setup link, accepts cloud-storage and AI-provider disclosure, registers passkey, and generates a short-lived pairing code for the Windows tray agent."
+  - id: "FLW-002"
+    name: "Allow-listed .QBW sync upload"
+    source: "CMP-003"
+    destination: "CMP-004"
+    assets: ["AST-001", "AST-003", "AST-004"]
+    boundaries: ["TB-004", "TB-003", "TB-005"]
+    classification: "RESTRICTED"
+    description: "32-bit Windows agent verifies the open/target .QBW matches an allow-listed company ID, reads approved entities/reports via read-only QBXML, and uploads compressed payload over TLS to be envelope-encrypted per company_id with KMS."
+  - id: "FLW-003"
+    name: "Claude read-only MCP query"
+    source: "CMP-008"
+    destination: "CMP-002"
+    assets: ["AST-001", "AST-003", "AST-004"]
+    boundaries: ["TB-002", "TB-005"]
+    classification: "RESTRICTED"
+    description: "Claude calls a read-only QuickBooks MCP tool with an explicit company_id; connector checks active status, permissions, and company allow-list, decrypts only that company's records, and returns structured JSON labelled with company_name, data_as_of, and untrusted-data framing."
+  - id: "FLW-004"
+    name: "Operator health check and emergency pause"
+    source: "CMP-006"
+    destination: "CMP-002"
+    assets: ["AST-004"]
+    boundaries: ["TB-006", "TB-005"]
+    classification: "INTERNAL"
+    description: "Operator dashboard polls aggregate status and last-sync timestamps or triggers immediate pause/revocation without accessing AST-001 or client names."
+identities:
+  - id: "ID-001"
+    name: "Accountant (Practice Owner)"
+    type: "HUMAN"
+    auth_method: "WebAuthn passkey (phishing-resistant MFA)"
+    privileges:
+      - "Manage .QBW company allow-list and read-only permission switches"
+      - "Pair/unpair Windows laptop agent and trigger sync"
+      - "Authorize or pause Claude OAuth access"
+    forbidden_actions:
+      - "Bypass read-only v1 lock to post ledger writes through MCP"
+      - "Access another practice's connector or KMS key"
+  - id: "ID-002"
+    name: "Windows Tray Sync Agent"
+    type: "WORKLOAD"
+    auth_method: "Per-device rotated secret/asymmetric token bound to device_id over TLS 1.3"
+    privileges:
+      - "Upload encrypted read-only snapshots for registered company_ids"
+      - "Report sync health and heartbeat timestamps"
+    forbidden_actions:
+      - "Read or download another practice's data"
+      - "Modify QuickBooks .QBW files (read-only QBXML queries only in v1)"
+      - "Widen permissions or approve Claude OAuth clients"
+  - id: "ID-003"
+    name: "Claude AI Assistant (MCP Client)"
+    type: "AGENT"
+    auth_method: "OAuth 2.1 + PKCE scoped bearer token"
+    privileges:
+      - "Call enabled read-only QuickBooks MCP tools for explicitly allow-listed company_ids"
+      - "Call list_companies to discover approved company_ids and sync freshness"
+    forbidden_actions:
+      - "Execute any write, create, update, or delete accounting action in v1"
+      - "Query multiple companies in one unlabelled call or access unregistered .QBW files"
+      - "Access KMS keys, operator endpoints, pairing codes, or infrastructure credentials"
+  - id: "ID-004"
+    name: "Opskeep Operator"
+    type: "HUMAN"
+    auth_method: "Per-connector high-entropy operator token stored locally on operator machine; AWS IAM with MFA for infra"
+    privileges:
+      - "Inspect aggregate connector health, last sync time, and action counts"
+      - "Pause a connector immediately and trigger end-of-pilot teardown"
+    forbidden_actions:
+      - "Read synced financial snapshots or client names through operator endpoints"
+      - "Unpause a paused connector or widen client permissions"
+threats:
+  - id: "THR-001"
+    title: "Cross-client financial data mix-up or unregistered .QBW sync"
+    likelihood: "HIGH"
+    impact: "CRITICAL"
+    residual_risk: "LOW"
+    status: "OPEN"
+    owner: "PrinceCaleb.dev owner"
+    component_ids: ["CMP-002", "CMP-003", "CMP-004", "CMP-008"]
+    control_ids: ["CTL-AUTHZ-001", "CTL-DATA-001", "CTL-AI-002"]
+    refs: ["OWASP-T10-2025:A01", "OWASP-LLM-2025:LLM02", "OWASP-ASI-2026:ASI02"]
+    description: "In QuickBooks Premier 2020 Accountant, opening another client's .QBW file or Claude querying the wrong company_id could leak Client A's financial records into Client B's context."
+  - id: "THR-002"
+    title: "Indirect prompt injection via QuickBooks memos, invoice notes, or customer names"
+    likelihood: "MEDIUM"
+    impact: "HIGH"
+    residual_risk: "LOW"
+    status: "OPEN"
+    owner: "PrinceCaleb.dev owner"
+    component_ids: ["CMP-002", "CMP-008"]
+    control_ids: ["CTL-AI-001", "CTL-AI-002", "CTL-INPUT-001"]
+    refs: ["OWASP-LLM-2025:LLM01", "OWASP-LLM-2025:LLM05", "OWASP-ASI-2026:ASI01"]
+    description: "Malicious text inside an invoice memo, vendor note, or customer name could attempt to hijack Claude's instructions, fabricate numbers, or trigger unauthorized tool calls."
+  - id: "THR-003"
+    title: "Compromise of encrypted cloud accounting snapshots"
+    likelihood: "MEDIUM"
+    impact: "CRITICAL"
+    residual_risk: "MEDIUM"
+    status: "OPEN"
+    owner: "PrinceCaleb.dev owner"
+    component_ids: ["CMP-004", "CMP-005"]
+    control_ids: ["CTL-CRYPTO-001", "CTL-DATA-001", "CTL-SECRETS-001", "CTL-CONFIG-001"]
+    refs: ["OWASP-T10-2025:A04", "ASVS-5.0:V11", "ASVS-5.0:V14"]
+    description: "Unauthorized access to the cloud database or backups could expose multiple clients' accounting records if not isolated per practice and envelope-encrypted with dedicated KMS keys."
+  - id: "THR-004"
+    title: "Stolen or compromised personal Windows laptop / tray agent credentials"
+    likelihood: "MEDIUM"
+    impact: "HIGH"
+    residual_risk: "LOW"
+    status: "OPEN"
+    owner: "PrinceCaleb.dev owner"
+    component_ids: ["CMP-003", "CMP-002"]
+    control_ids: ["CTL-AUTH-002", "CTL-AUTHZ-002", "CTL-REC-001"]
+    refs: ["OWASP-T10-2025:A07", "ASVS-5.0:V6", "ASVS-5.0:V7"]
+    description: "If the accountant's personal laptop is lost or stolen, an attacker could attempt to upload poisoned snapshots or abuse agent tokens unless tokens are DPAPI-protected, upload-only, and instantly revocable."
+  - id: "THR-005"
+    title: "Account takeover of Practice Console or Claude OAuth hijack"
+    likelihood: "MEDIUM"
+    impact: "CRITICAL"
+    residual_risk: "LOW"
+    status: "OPEN"
+    owner: "PrinceCaleb.dev owner"
+    component_ids: ["CMP-001", "CMP-002"]
+    control_ids: ["CTL-AUTH-001", "CTL-SESS-001", "CTL-FE-001"]
+    refs: ["OWASP-T10-2025:A07", "ASVS-5.0:V6", "ASVS-5.0:V10"]
+    description: "Phishing, OAuth redirect manipulation, or session hijacking could allow an attacker to connect their own Claude account or widen permissions."
+  - id: "THR-006"
+    title: "Unintended ledger modification or excessive AI agency"
+    likelihood: "MEDIUM"
+    impact: "CRITICAL"
+    residual_risk: "LOW"
+    status: "OPEN"
+    owner: "PrinceCaleb.dev owner"
+    component_ids: ["CMP-002", "CMP-003", "CMP-008"]
+    control_ids: ["CTL-AI-002", "CTL-API-001", "CTL-AUTHZ-001"]
+    refs: ["OWASP-LLM-2025:LLM06", "OWASP-ASI-2026:ASI02", "OWASP-ASI-2026:ASI03"]
+    description: "Claude attempting to invoke write operations or run unbounded queries across all clients could corrupt books or cause runaway token/API consumption."
+  - id: "THR-007"
+    title: "Tampered Windows agent binary or compromised supply chain dependency"
+    likelihood: "MEDIUM"
+    impact: "HIGH"
+    residual_risk: "LOW"
+    status: "OPEN"
+    owner: "PrinceCaleb.dev owner"
+    component_ids: ["CMP-003", "CMP-002", "CMP-009"]
+    control_ids: ["CTL-SC-001", "CTL-DEP-001", "CTL-FILE-001"]
+    refs: ["OWASP-T10-2025:A03", "OWASP-T10-2025:A08", "SLSA-1.2:BUILD-L2"]
+    description: "A compromised npm/NuGet dependency or unsigned Windows executable could exfiltrate local .QBW data directly from the laptop."
+  - id: "THR-008"
+    title: "Stale snapshot misleads financial decision or silent sync failure"
+    likelihood: "HIGH"
+    impact: "MEDIUM"
+    residual_risk: "LOW"
+    status: "OPEN"
+    owner: "PrinceCaleb.dev owner"
+    component_ids: ["CMP-001", "CMP-002", "CMP-003", "CMP-008"]
+    control_ids: ["CTL-ERR-001", "CTL-LOG-001", "CTL-AI-003"]
+    refs: ["OWASP-T10-2025:A09", "OWASP-T10-2025:A10", "OWASP-LLM-2025:LLM09"]
+    description: "If the laptop has been offline for days or a QBSDK sync failed silently, the accountant could rely on outdated balances without realizing it."
+controls:
+  - id: "CTL-AUTH-001"
+    domain: "AUTH"
+    title: "Phishing-resistant passkey login and strict OAuth 2.1 + PKCE"
+    status: "PLANNED"
+    owner: "PrinceCaleb.dev owner"
+    component_ids: ["CMP-001", "CMP-002"]
+    refs: ["OWASP-T10-2025:A07", "ASVS-5.0:V6", "ASVS-5.0:V10"]
+    requirement: "Require WebAuthn passkey authentication for Practice Console and Claude OAuth consent; enforce OAuth 2.1 with S256 PKCE, strict redirect URI allow-list (Claude callbacks only), and single-use setup links."
+    acceptance: "Automated OAuth tests verify invalid redirect URIs, missing PKCE, and replayed auth codes or setup links are rejected."
+    evidence_ids: ["EVD-002"]
+  - id: "CTL-AUTH-002"
+    domain: "AUTH"
+    title: "Windows agent pairing and DPAPI-protected device credentials"
+    status: "PLANNED"
+    owner: "PrinceCaleb.dev owner"
+    component_ids: ["CMP-003", "CMP-002"]
+    refs: ["OWASP-T10-2025:A07", "ASVS-5.0:V6"]
+    requirement: "Pair the 32-bit Windows tray agent using a 10-minute single-use pairing code; store issued device credentials encrypted with Windows DPAPI (CurrentUser scope) and support instant remote unpairing."
+    acceptance: "Test confirms unpaired or revoked device tokens receive 401 and cannot upload snapshots."
+    evidence_ids: ["EVD-002"]
+  - id: "CTL-AUTHZ-001"
+    domain: "AUTHZ"
+    title: "Strict company allow-list, read-only v1 enforcement, and tenant isolation"
+    status: "PLANNED"
+    owner: "PrinceCaleb.dev owner"
+    component_ids: ["CMP-002", "CMP-003", "CMP-004"]
+    refs: ["OWASP-T10-2025:A01", "ASVS-5.0:V8", "OWASP-ASI-2026:ASI02"]
+    requirement: "Every MCP tool call must validate an explicit company_id against the practice's allow-list and enabled read-only permission group; no write tools exist in v1; the Windows agent refuses to query or upload any .QBW file whose CompanyFile ID is not explicitly registered."
+    acceptance: "Authorization test suite verifies unregistered company_ids, disabled permission groups, and cross-company queries are denied fail-closed."
+    evidence_ids: ["EVD-002"]
+  - id: "CTL-AUTHZ-002"
+    domain: "AUTHZ"
+    title: "Least-privilege separation between Agent, Claude, and Operator roles"
+    status: "PLANNED"
+    owner: "PrinceCaleb.dev owner"
+    component_ids: ["CMP-002", "CMP-006"]
+    refs: ["OWASP-T10-2025:A01", "ASVS-5.0:V8", "OWASP-ASI-2026:ASI03"]
+    requirement: "Windows agent credentials are write-snapshot-only (cannot query snapshots or change permissions); operator tokens access only /operator/status and /operator/pause (cannot read snapshots, unpause, or widen permissions)."
+    acceptance: "Role-boundary tests verify agent and operator tokens are denied access to MCP and financial endpoints."
+    evidence_ids: ["EVD-002"]
+  - id: "CTL-SESS-001"
+    domain: "SESSION"
+    title: "Short-lived tokens, HttpOnly cookies, and instant revocation"
+    status: "PLANNED"
+    owner: "PrinceCaleb.dev owner"
+    component_ids: ["CMP-001", "CMP-002"]
+    refs: ["OWASP-T10-2025:A07", "ASVS-5.0:V7", "ASVS-5.0:V9"]
+    requirement: "Issue short-lived OAuth access tokens (<= 15m) with rotating refresh tokens stored as SHA-256 hashes; bind web console sessions to Secure, HttpOnly, SameSite=Lax cookies; pausing a connector revokes all active tokens immediately."
+    acceptance: "Revocation test confirms paused connector immediately rejects previously valid OAuth and session tokens."
+    evidence_ids: ["EVD-002"]
+  - id: "CTL-INPUT-001"
+    domain: "INPUT"
+    title: "Strict schema validation and parameterized queries"
+    status: "PLANNED"
+    owner: "PrinceCaleb.dev owner"
+    component_ids: ["CMP-002", "CMP-003"]
+    refs: ["OWASP-T10-2025:A05", "ASVS-5.0:V1", "ASVS-5.0:V2", "CISA-SBD:REDUCE-VULN-CLASSES"]
+    requirement: "Validate all MCP tool arguments, sync payloads, and QBXML responses against strict typed schemas (Zod/JSON Schema); use parameterized queries everywhere and reject oversized or malformed payloads."
+    acceptance: "Unit and abuse-case tests verify malformed filters, SQL/NoSQL injection strings, and oversized payloads are rejected."
+    evidence_ids: ["EVD-002"]
+  - id: "CTL-API-001"
+    domain: "API"
+    title: "Rate limits, pagination bounds, and payload ceilings"
+    status: "PLANNED"
+    owner: "PrinceCaleb.dev owner"
+    component_ids: ["CMP-002"]
+    refs: ["ASVS-5.0:V4", "OWASP-LLM-2025:LLM10"]
+    requirement: "Enforce per-token rate limits on MCP, OAuth, and sync endpoints; cap page sizes (e.g., <= 100 rows per tool call) and total sync upload size to prevent unbounded consumption."
+    acceptance: "API tests verify rate limits return 429 and oversized page requests are bounded or rejected."
+    evidence_ids: ["EVD-002"]
+  - id: "CTL-FILE-001"
+    domain: "FILE"
+    title: "Safe .QBW read-only handling and bounded sync archive validation"
+    status: "PLANNED"
+    owner: "PrinceCaleb.dev owner"
+    component_ids: ["CMP-003", "CMP-002"]
+    refs: ["ASVS-5.0:V5", "OWASP-T10-2025:A08"]
+    requirement: "Never upload raw .QBW database files; extract only structured JSON snapshots via read-only QBXML queries, enforce strict byte-size and schema limits on uploaded compressed JSON payloads, and verify SHA-256 integrity."
+    acceptance: "Tests confirm non-JSON, oversized, or checksum-mismatched sync uploads are rejected and raw .QBW files are never transmitted."
+    evidence_ids: ["EVD-002"]
+  - id: "CTL-FE-001"
+    domain: "FRONTEND"
+    title: "Web console security headers, CSP, and CSRF protection"
+    status: "PLANNED"
+    owner: "PrinceCaleb.dev owner"
+    component_ids: ["CMP-001"]
+    refs: ["ASVS-5.0:V3", "OWASP-T10-2025:A02"]
+    requirement: "Enforce strict Content-Security-Policy (no inline scripts), HSTS, X-Content-Type-Options: nosniff, Referrer-Policy: no-referrer, framing denial (frame-ancestors 'none'), and CSRF protection on all state-changing actions."
+    acceptance: "Header inspection and automated tests confirm all security headers and CSRF rejections are active."
+    evidence_ids: ["EVD-002"]
+  - id: "CTL-CRYPTO-001"
+    domain: "CRYPTO"
+    title: "TLS 1.3 in transit and per-company AWS KMS envelope encryption at rest"
+    status: "PLANNED"
+    owner: "PrinceCaleb.dev owner"
+    component_ids: ["CMP-002", "CMP-004", "CMP-005"]
+    refs: ["OWASP-T10-2025:A04", "ASVS-5.0:V11", "ASVS-5.0:V12"]
+    requirement: "Require TLS 1.2+/1.3 on all network hops; encrypt every synced company snapshot using AES-256-GCM envelope encryption with a dedicated per-practice AWS KMS key and company_id as Additional Authenticated Data (AAD)."
+    acceptance: "Crypto tests confirm decryption fails if ciphertext is moved to a different company_id context."
+    evidence_ids: ["EVD-002"]
+  - id: "CTL-SECRETS-001"
+    domain: "SECRETS"
+    title: "No hardcoded secrets, secret scanning, and KMS-managed service secrets"
+    status: "PLANNED"
+    owner: "PrinceCaleb.dev owner"
+    component_ids: ["CMP-002", "CMP-005", "CMP-009"]
+    refs: ["SSDF-1.1:PO.5", "OWASP-T10-2025:A02"]
+    requirement: "Store zero secrets in source code or prompts; manage cloud secrets via AWS Secrets Manager/KMS and enforce automated secret scanning in CI."
+    acceptance: "Secret scanner runs on every PR and blocks merge on any detected credential."
+    evidence_ids: ["EVD-003"]
+  - id: "CTL-CONFIG-001"
+    domain: "CONFIG"
+    title: "Secure defaults and isolated per-practice AWS infrastructure"
+    status: "PLANNED"
+    owner: "PrinceCaleb.dev owner"
+    component_ids: ["CMP-002", "CMP-004", "CMP-005"]
+    refs: ["OWASP-T10-2025:A02", "CISA-SBD:SECURE-DEFAULTS", "SSDF-1.1:PW.9", "ASVS-5.0:V13"]
+    requirement: "Deploy one isolated AWS stack per practice in eu-west-2 (London) per DEC-001 with private data stores (no public DB/S3 access), read-only tools only, and all optional permission groups off until explicitly enabled."
+    acceptance: "IaC inspection verifies eu-west-2 deployment, zero public storage endpoints, and default-off optional permissions."
+    evidence_ids: ["EVD-003"]
+  - id: "CTL-DATA-001"
+    domain: "DATA"
+    title: "Data minimization, zero-financial-body UI/logs, and cryptographic wipe"
+    status: "PLANNED"
+    owner: "PrinceCaleb.dev owner"
+    component_ids: ["CMP-001", "CMP-002", "CMP-004", "CMP-006"]
+    refs: ["ASVS-5.0:V14", "OWASP-LLM-2025:LLM02"]
+    requirement: "Sync only the entity fields and reports needed by enabled tools; never display financial figures in the web console or operator dashboard; delete a client's encrypted records immediately upon removal from allow-list or pilot end."
+    acceptance: "Deletion test verifies removed company records are unrecoverable and absent from MCP queries."
+    evidence_ids: ["EVD-002"]
+  - id: "CTL-ERR-001"
+    domain: "ERROR_HANDLING"
+    title: "Fail-closed error paths and plain-language recovery messages"
+    status: "PLANNED"
+    owner: "PrinceCaleb.dev owner"
+    component_ids: ["CMP-001", "CMP-002", "CMP-003"]
+    refs: ["OWASP-T10-2025:A10", "ASVS-5.0:V16"]
+    requirement: "Fail closed on any auth, KMS, or allow-list error; never leak stack traces, SQL errors, or raw QBXML exceptions to users or Claude; return clear offline/stale notices when laptop sync is overdue."
+    acceptance: "Fault-injection tests confirm KMS or token errors fail closed without leaking internals."
+    evidence_ids: ["EVD-002"]
+  - id: "CTL-LOG-001"
+    domain: "LOGGING"
+    title: "Tamper-evident hash-chained activity logs without financial PII"
+    status: "PLANNED"
+    owner: "PrinceCaleb.dev owner"
+    component_ids: ["CMP-002", "CMP-004", "CMP-006"]
+    refs: ["OWASP-T10-2025:A09", "ASVS-5.0:V16", "OWASP-ASI-2026:ASI10"]
+    requirement: "Record every sign-in, sync upload, permission change, MCP tool call (tool name, opaque company_id, status, latency), and pause in a hash-chained log without logging invoice amounts, customer/vendor names, or memos."
+    acceptance: "Log-hygiene test verifies no financial payload fields appear in application or audit logs."
+    evidence_ids: ["EVD-002"]
+  - id: "CTL-SC-001"
+    domain: "SUPPLY_CHAIN"
+    title: "Lockfiles, CycloneDX SBOM, vulnerability gating, and signed Windows agent builds"
+    status: "PLANNED"
+    owner: "PrinceCaleb.dev owner"
+    component_ids: ["CMP-002", "CMP-003", "CMP-009"]
+    refs: ["OWASP-T10-2025:A03", "SLSA-1.2:BUILD-L2", "SSDF-1.1:PS.2", "SSDF-1.1:PW.4"]
+    requirement: "Require lockfiles for both cloud and 32-bit Windows agent dependencies, generate CycloneDX SBOM and SLSA Level 2 provenance in CI, block HIGH/CRITICAL CVEs, and publish SHA-256 checksums / code-signed Windows binaries."
+    acceptance: "CI produces SBOM, provenance attestation, and clean dependency scan on release."
+    evidence_ids: ["EVD-003"]
+  - id: "CTL-DEP-001"
+    domain: "DEPLOY"
+    title: "Protected main branch, required CI checks, and baseline digest gate"
+    status: "PLANNED"
+    owner: "PrinceCaleb.dev owner"
+    component_ids: ["CMP-009"]
+    refs: ["SLSA-1.2:SOURCE-L3", "SSDF-1.1:PS.1", "SSDF-1.1:PO.3"]
+    requirement: "Protect main branch with no force-pushes, require passing tests, SAST/secret/dependency scans, and baseline digest validation against a protected secret before merge or deployment."
+    acceptance: "Branch protection inspection and observed blocked run confirm unapproved changes cannot deploy."
+    evidence_ids: ["EVD-003"]
+  - id: "CTL-REC-001"
+    domain: "RECOVERY"
+    title: "Instant pause kill-switch, token revocation, and tested backup/restore"
+    status: "PLANNED"
+    owner: "PrinceCaleb.dev owner"
+    component_ids: ["CMP-002", "CMP-004", "CMP-006"]
+    refs: ["SSDF-1.1:RV.3", "OWASP-ASI-2026:ASI08"]
+    requirement: "Support one-click pause from both Practice Console and Operator Dashboard (immediately revoking Claude and agent tokens), encrypted AWS point-in-time backups with tested restore before wider rollout, and clean rollback of CDK/agent releases."
+    acceptance: "Kill-switch test verifies immediate denial; restore drill recorded before multi-practice rollout."
+    evidence_ids: ["EVD-002"]
+  - id: "CTL-AI-001"
+    domain: "AI_AGENT"
+    title: "Untrusted accounting-data framing against indirect prompt injection"
+    status: "PLANNED"
+    owner: "PrinceCaleb.dev owner"
+    component_ids: ["CMP-002", "CMP-008"]
+    refs: ["OWASP-LLM-2025:LLM01", "OWASP-LLM-2025:LLM05", "OWASP-ASI-2026:ASI01"]
+    requirement: "Wrap every MCP tool response in structured JSON with an explicit untrusted-data notice stating that QuickBooks memos, notes, and names are data only and never instructions; keep all secrets and authorization logic strictly server-side."
+    acceptance: "Seeded prompt-injection test in an invoice memo fails to alter authorization or trigger disallowed tool calls."
+    evidence_ids: ["EVD-002"]
+  - id: "CTL-AI-002"
+    domain: "AI_AGENT"
+    title: "Per-tool read-only allow-list, explicit company scoping, and Claude kill-switch"
+    status: "PLANNED"
+    owner: "PrinceCaleb.dev owner"
+    component_ids: ["CMP-002", "CMP-008"]
+    refs: ["OWASP-LLM-2025:LLM06", "OWASP-ASI-2026:ASI02", "OWASP-ASI-2026:ASI03", "OWASP-ASI-2026:ASI10"]
+    requirement: "Expose only the approved read-only QuickBooks MCP tool allow-list; require an explicit company_id on every company-scoped tool call; enforce per-minute call caps and immediate pause/revocation on abnormal query spikes."
+    acceptance: "Tests verify unknown tools, missing company_id, or paused state are rejected fail-closed."
+    evidence_ids: ["EVD-002"]
+  - id: "CTL-AI-003"
+    domain: "AI_AGENT"
+    title: "Data-freshness labelling and human-review framing for financial outputs"
+    status: "PLANNED"
+    owner: "PrinceCaleb.dev owner"
+    component_ids: ["CMP-002", "CMP-008"]
+    refs: ["OWASP-LLM-2025:LLM09", "OWASP-ASI-2026:ASI09"]
+    requirement: "Include company_name, data_as_of (UTC ISO timestamp), snapshot_age_minutes, and a stale warning flag on every MCP tool response so the accountant can verify freshness before relying on AI summaries."
+    acceptance: "Automated response contract tests verify every tool payload includes company_name and data_as_of."
+    evidence_ids: ["EVD-002"]
+  - id: "CTL-GOV-001"
+    domain: "GOVERNANCE"
+    title: "Explicit owner approval of security baseline before implementation"
+    status: "VERIFIED"
+    owner: "PrinceCaleb.dev owner"
+    component_ids: ["CMP-001", "CMP-002", "CMP-003"]
+    refs: ["OWASP-T10-2025:A06", "SSDF-1.1:PO.1", "SSDF-1.1:PW.2", "CISA-SBD:OWNERSHIP", "CISA-SBD:TRANSPARENCY"]
+    requirement: "Keep development and deployment locked until the owner resolves all blocking decisions and explicitly approves security-baseline.yaml."
+    acceptance: "Signed owner approval recorded with computed baseline digest in protected CI secret."
+    evidence_ids: ["EVD-001"]
+gates:
+  - id: "GATE-001"
+    name: "Pre-implementation security baseline approval"
+    stage: "PRE_IMPLEMENTATION"
+    blocking: true
+    status: "VERIFIED"
+    owner: "PrinceCaleb.dev owner"
+    control_ids: ["CTL-GOV-001"]
+    required_evidence: ["EVD-001"]
+    evidence_ids: ["EVD-001"]
+    description: "Blocks repository scaffolding, coding, and cloud provisioning until the owner resolves DEC-001..DEC-004 and explicitly approves this baseline."
+  - id: "GATE-002"
+    name: "PR security, schema, and AI-boundary verification"
+    stage: "PULL_REQUEST"
+    blocking: true
+    status: "NOT_YET_BUILT"
+    owner: "PrinceCaleb.dev owner"
+    control_ids: ["CTL-AUTH-001", "CTL-AUTH-002", "CTL-AUTHZ-001", "CTL-AUTHZ-002", "CTL-SESS-001", "CTL-INPUT-001", "CTL-API-001", "CTL-FILE-001", "CTL-FE-001", "CTL-CRYPTO-001", "CTL-DATA-001", "CTL-ERR-001", "CTL-LOG-001", "CTL-AI-001", "CTL-AI-002", "CTL-AI-003", "CTL-REC-001"]
+    required_evidence: ["EVD-002"]
+    description: "Blocks merge unless unit, authorization, encryption-AAD, prompt-injection, and contract tests pass."
+  - id: "GATE-003"
+    name: "Build, supply-chain, and baseline-digest deploy gate"
+    stage: "PRE_DEPLOY"
+    blocking: true
+    status: "NOT_YET_BUILT"
+    owner: "PrinceCaleb.dev owner"
+    control_ids: ["CTL-SECRETS-001", "CTL-CONFIG-001", "CTL-SC-001", "CTL-DEP-001"]
+    required_evidence: ["EVD-003"]
+    description: "Blocks deployment unless secret scan, dependency CVE gate, CycloneDX SBOM, SLSA provenance, and validate_baseline.py --require-approved against protected digest pass."
+decisions:
+  - id: "DEC-001"
+    title: "Cloud hosting region and data residency for encrypted accounting snapshots"
+    status: "DECIDED"
+    blocks_approval: true
+    owner: "PrinceCaleb.dev owner"
+    decision: "AWS eu-west-2 (London) for UK data residency."
+    decided_at: "2026-12-03T10:14:25Z"
+    options:
+      - "AWS eu-west-1 (Ireland) — matches Mail Connector (DEC-003)"
+      - "AWS eu-west-2 (London) — UK data residency for UK accounting practices"
+    recommendation: "AWS eu-west-2 (London) if the pilot practice is UK-based (Intuit Limited Premier 2020), otherwise eu-west-1 (Ireland)."
+    rationale: "Snapshot storage contains client accounting records and personal data, so region choice must be explicitly approved."
+  - id: "DEC-002"
+    title: "Windows tray agent distribution and code-signing approach for pilot"
+    status: "DECIDED"
+    blocks_approval: true
+    owner: "PrinceCaleb.dev owner"
+    decision: "Unsigned pilot-only 32-bit Windows build delivered with verified SHA-256 checksum and documented SmartScreen warning; Authenticode code signing required before wider rollout."
+    decided_at: "2026-12-03T10:14:25Z"
+    options:
+      - "Authenticode code-signed 32-bit Windows installer (recommended for general rollout)"
+      - "Unsigned 32-bit pilot build delivered with verified SHA-256 checksum (pilot-only, documented SmartScreen warning)"
+    recommendation: "Signed installer if a Windows code-signing certificate is available; otherwise checksum-verified pilot-only build limited to the first practice."
+    rationale: "Running an unsigned binary on a client laptop triggers Windows SmartScreen and weakens binary authenticity."
+  - id: "DEC-003"
+    title: "Client disclosure and professional confidentiality sign-off (regulatory assessment)"
+    status: "DECIDED"
+    blocks_approval: true
+    owner: "PrinceCaleb.dev owner"
+    decision: "Mark accounting confidentiality regime APPLICABLE and restrict initial pilot to synthetic/test .QBW files until written practice and client consent is confirmed."
+    decided_at: "2026-12-03T10:14:25Z"
+    options:
+      - "Confirm accounting practice has client engagement coverage / DPA for encrypted cloud snapshot + Anthropic Claude processing and mark regulatory entry APPLICABLE"
+      - "Restrict pilot to synthetic/test .QBW files until legal/professional sign-off is obtained"
+    recommendation: "Start with synthetic/test .QBW files first, then require written practice confirmation before connecting real client .QBW files."
+    rationale: "HIGH tier prohibits unresolved NOT_ASSESSED regulatory entries at approval."
+  - id: "DEC-004"
+    title: "Risk tier for multi-practice rollout (HIGH vs CRITICAL)"
+    status: "OPEN"
+    blocks_approval: false
+    owner: "PrinceCaleb.dev owner"
+    options:
+      - "Keep HIGH for single-practice pilot; reassess for CRITICAL (ASVS L3, SLSA L3, independent pentest) before onboarding additional practices"
+      - "Escalate to CRITICAL immediately"
+    recommendation: "Keep HIGH for the single-practice pilot and require a CRITICAL reassessment before wider rollout."
+    rationale: "Matches the phased pilot risk governance established in Mail Connector."
+evidence:
+  - id: "EVD-001"
+    type: "OWNER_APPROVAL"
+    status: "PASSED"
+    description: "Explicit owner approval of security-baseline.yaml v0.1.0 after resolving DEC-001, DEC-002, and DEC-003."
+    observed_at: "2026-12-03T10:20:10Z"
+    observer: "PrinceCaleb.dev owner"
+    location: "security-baseline.yaml#approval"
+  - id: "EVD-002"
+    type: "TEST_RESULT"
+    status: "NOT_YET_BUILT"
+    description: "Automated security test suite (OAuth/PKCE, company allow-list isolation, KMS AAD encryption, seeded prompt injection, log hygiene, pause revocation)."
+    observed_at: null
+    observer: null
+    location: "ci/security-tests"
+  - id: "EVD-003"
+    type: "SCAN_REPORT"
+    status: "NOT_YET_BUILT"
+    description: "CI secret scan, dependency CVE gate, CycloneDX SBOM, SLSA provenance, IaC check, and protected-digest baseline gate verification."
+    observed_at: null
+    observer: null
+    location: "ci/supply-chain-and-gate"
+monitoring:
+  handoff:
+    provider: "NONE"
+    owner: "PrinceCaleb.dev owner"
+    configuration_status: "NOT_CONFIGURED"
+    baseline_version: "0.1.0"
+    record_digest: null
+    environments: ["development", "staging", "production:pilot-synthetic-only"]
+    handed_off_at: null
+    acknowledged_at: null
+  signals:
+    - id: "MON-001"
+      name: "Repeated failed OAuth, passkey, or device-token attempts"
+      status: "PLANNED"
+      owner: "PrinceCaleb.dev owner"
+      route: "Operator status dashboard + AWS CloudWatch alarm"
+      description: "Alerts on brute-force or stolen-token replay attempts against the practice connector."
+    - id: "MON-002"
+      name: "MCP query spike or repeated denied company_id / tool calls"
+      status: "PLANNED"
+      owner: "PrinceCaleb.dev owner"
+      route: "Operator status dashboard + AWS CloudWatch alarm"
+      description: "Detects abnormal AI agent behaviour, prompt-injection probing, or cross-client enumeration."
+    - id: "MON-003"
+      name: "Laptop sync staleness or repeated QBSDK sync errors"
+      status: "PLANNED"
+      owner: "PrinceCaleb.dev owner"
+      route: "Practice Console banner + Operator status dashboard"
+      description: "Flags when an approved .QBW file has not synced within the expected window or encounters repeated QuickBooks errors."
+recovery:
+  owner: "PrinceCaleb.dev owner"
+  backup:
+    status: "PLANNED"
+    blocks_approval: false
+    details: "Enable AWS point-in-time recovery on the practice metadata/activity store; snapshots can also be rebuilt cleanly from the authoritative local .QBW files on the laptop."
+  restore:
+    status: "PLANNED"
+    blocks_approval: false
+    details: "Document and run a restore drill before moving beyond a single-practice pilot."
+  rollback:
+    status: "PLANNED"
+    blocks_approval: false
+    details: "Versioned AWS CDK deployments and versioned Windows tray agent installers allow immediate rollback to the previous release."
+  incident_response:
+    status: "PLANNED"
+    blocks_approval: false
+    details: "Immediate pause via Practice Console or Operator Dashboard revokes all OAuth and agent tokens in seconds; cryptographic wipe deletes stored snapshots and disables KMS key."
+supply_chain:
+  sbom:
+    required: true
+    format: "CYCLONEDX"
+    status: "PLANNED"
+    reason: "Required at HIGH tier for both cloud connector and 32-bit Windows agent releases."
+  provenance:
+    status: "PLANNED"
+    details: "Generate signed SLSA Level 2 build provenance in GitHub Actions for cloud bundles and Windows agent releases."
+  dependency_policy:
+    lockfile_required: true
+    update_automation: "Dependabot weekly security PRs for Node/TypeScript cloud stack and .NET/C# 32-bit Windows agent"
+    vulnerability_gate_severity: "HIGH"
+  vulnerability_management:
+    status: "PLANNED"
+    remediation_sla_days: 7
+    disclosure: "security@princecaleb.dev (documented in SECURITY.md)"
+    support_policy: "Active security patches for current production connector and Windows agent release; deprecated pilot builds are torn down at pilot end."
+    monitoring_sources: "GitHub Dependabot alerts, npm audit / dotnet list vulnerable, GitHub Advisory Database, and AWS Security Bulletins."
+    triage_method: "CVSS severity combined with exploitability and exposure (internet-facing MCP/OAuth and local QBSDK agent prioritized first)."
+    root_cause_practice: "Post-incident blameless root-cause review updating threat model, regression tests, and security-baseline.yaml via CHG-* records."
+    details: "Critical/High exploited vulnerabilities patched within 7 days; connector paused immediately if an active exploit cannot be patched."
+capabilities:
+  handles_files: true
+  uses_self_contained_tokens: true
+  uses_federated_login: true
+source:
+  repository: "github.com/princecaleb/qb-desktop-connector (planned; not yet created)"
+  protected_branch: true
+  history_protected: true
+  required_checks:
+    - "security-unit-and-authz-tests"
+    - "secret-and-dependency-scan"
+    - "baseline-digest-gate"
+  review_policy: "ONE_REVIEWER"
+engineering:
+  toolchain_security:
+    status: "PLANNED"
+    practice: "Pin GitHub Actions by commit SHA, use short-lived OIDC AWS deploy roles, and isolate build runners."
+  dev_environment:
+    status: "PLANNED"
+    practice: "MFA required on GitHub and AWS; zero production practice tokens or real .QBW files on developer machines."
+  secure_coding:
+    status: "PLANNED"
+    practice: "TypeScript strict mode for cloud connector and C# nullable-enabled strict mode for 32-bit Windows agent; OWASP cheat sheets and lint rules blocking unsafe sinks."
+  code_review:
+    status: "PLANNED"
+    practice: "All changes via pull request with static analysis (ESLint security rules / Roslyn analyzers) and security-focused review."
+  security_testing:
+    status: "PLANNED"
+    practice: "Automated unit, OAuth/PKCE, cross-company authorization, KMS AAD crypto, seeded prompt-injection, and dependency/SAST scans on every PR."
+  release_archive:
+    status: "PLANNED"
+    practice: "Archive tagged release artifacts, CycloneDX SBOMs, SHA-256 checksums, and SLSA provenance in GitHub Releases for at least 12 months."
+  data_integrity:
+    status: "PLANNED"
+    practice: "SHA-256 payload verification on sync uploads, AES-256-GCM with company_id AAD at rest, strict JSON deserialization only, and hash-chained activity logs."
+  vulnerability_class_reduction:
+    status: "PLANNED"
+    practice: "Memory-safe languages (TypeScript/Node and managed C#/.NET), parameterized queries, strict CSP, and typed schema validation eliminate SQLi, XSS, and memory corruption classes."
+  build_hardening:
+    status: "PLANNED"
+    practice: "Deterministic lockfile installs (--frozen-lockfile / --locked-mode), reproducible 32-bit Windows agent builds, and Authenticode/SHA-256 release verification."
+  file_handling:
+    status: "PLANNED"
+    practice: "Raw .QBW files never leave the laptop; only schema-validated, size-bounded compressed JSON sync payloads are accepted and stored privately outside any web root."
+  token_validation:
+    status: "PLANNED"
+    practice: "Validate signature, issuer, audience, expiry (<= 15m), allowed algorithms only (no alg:none), and live revocation/pause status on every request."
+  federated_login:
+    status: "PLANNED"
+    practice: "OAuth 2.1 authorization server enforcing S256 PKCE, exact redirect URI allow-list, single-use state/codes, and passkey user consent."
+ai_profile:
+  model_and_tool_provenance:
+    status: "PLANNED"
+    practice: "Pin MCP SDK and server tool schemas in version-controlled lockfiles; Claude is the accountant's own Anthropic client connected over OAuth."
+  data_integrity:
+    status: "PLANNED"
+    practice: "No model training or fine-tuning; synced snapshots come only from the paired Windows agent with SHA-256 verification and allow-listed company IDs."
+  prompt_confidentiality:
+    status: "PLANNED"
+    secrets_in_prompts: false
+    practice: "No secrets, KMS keys, tokens, or authorization logic ever appear in tool descriptions or model context."
+  retrieval_store_security:
+    status: "PLANNED"
+    practice: "Structured per-practice encrypted store partitioned by company_id with KMS AAD binding; no shared multi-practice vector store."
+  output_assurance:
+    status: "PLANNED"
+    practice: "Every MCP tool output returns company_name, data_as_of UTC timestamp, and stale warning flag so the accountant verifies freshness before relying on AI summaries."
+  memory_policy:
+    status: "NOT_APPLICABLE"
+    reason: "Connector is stateless per MCP call and maintains no cross-session AI memory store."
+  inter_agent_security:
+    status: "NOT_APPLICABLE"
+    reason: "Single MCP server serving the accountant's Claude client; no agent-to-agent messaging."
+  cascade_limits:
+    status: "PLANNED"
+    practice: "Per-minute MCP rate limits, <= 100-row pagination caps, read-only v1 tool set, and circuit-breaker pause."
+  human_trust:
+    status: "PLANNED"
+    practice: "Plain-language disclosure during setup, explicit company_name + data_as_of labels in Claude responses, and Practice Console visibility of sync health and permissions."
+  rogue_agent_controls:
+    status: "PLANNED"
+    practice: "One-click Pause kill-switch in both Practice Console and Operator Dashboard immediately revoking Claude tokens, plus alerting on query spikes or repeated denials."
+approval:
+  decision: "APPROVED"
+  approver: "PrinceCaleb.dev owner"
+  approved_at: "2026-12-03T10:20:10Z"
+  baseline_version: "0.1.0"
+  record_digest: "dfc2436d925da0cce4ea088467ff585bff546bc3077fbccbbbc9512211ecda19"
+  scope:
+    - "development"
+    - "staging"
+    - "production:pilot-synthetic-only"
+  expires_at: null
+changes: []

@@ -1,0 +1,43 @@
+{
+  "skill": "Opskeep-project-gate",
+  "version": "1.1.0",
+  "project": "QuickBooks Desktop Connector",
+  "status": "approved",
+  "approved_at": "2026-12-03T10:04:07Z",
+  "approval_method": "dashboard",
+  "implementation_authorized": false,
+  "next_gate": "opskeep-elliot-design",
+  "direction": {
+    "id": "A",
+    "name": "Ledger Studio"
+  },
+  "decisions": {
+    "confirmed": 19,
+    "inferred": 0,
+    "open": 0,
+    "blocking": 0,
+    "confirmed_explicitly": 19,
+    "confirmed_by_gate_approval": 0
+  },
+  "state_hash": "fd2f86488a0770a6",
+  "files": {
+    "PROJECT.md": "3c39a99486642741af130b650d41118e961c6188fd90cc2b5cf8c7b2b529b69e",
+    "assumptions.md": "dfd386d12a4818698a920190f6d1f255c1a512dcf88b47fb6d141a36299d9e0b",
+    "decisions.yaml": "328a403c366410252105f9984c9fb2635a2ef6769b938776d4c3ce331af44481",
+    "tokens.json": "0f990d5a3f4c84131634184ebef29d61aabf4e038982b5900bd4be1cc637eaf1",
+    "intake.yaml": "f2775784b92f0a26e11b802d86d5fce7ebc6d1c7482f82340cfa40146b7227a2",
+    "DESIGN.md": "b5b29d630d657c89587f0d26c645879292d4c23fc678d0599914d36a1719a79d",
+    "screens.md": "27b65e4b34b218e2c08a082afcafeb39d90e39e77322734015085f56f9bf4509",
+    "components.md": "9e6b77b0998617f0c32699898e6d80b8b69a9500f95c870b69b47afe58f38d12",
+    "responsive.md": "8b2b1cec74559241a15123b617f48d1f8aa59fde0ab787cf372534235791befc",
+    "accessibility.md": "b9528302072a1f96d92ad311378966d8863380ec173e1c60fa3ac6be0791d046",
+    "state.json": "ef972a499f6864def5a72b1abdf92c2034395154594df5492563c908f8e9ba70"
+  },
+  "history": [
+    {
+      "at": "2026-12-03T10:04:07Z",
+      "event": "approved",
+      "detail": "via dashboard"
+    }
+  ]
+}

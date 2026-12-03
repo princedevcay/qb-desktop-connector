@@ -1,0 +1,7 @@
+{
+  "app": "node bin/app.ts",
+  "watch": {
+    "include": ["**"],
+    "exclude": ["cdk.out", "node_modules"]
+  }
+}

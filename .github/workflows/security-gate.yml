@@ -1,0 +1,120 @@
+name: Security, Supply Chain & Baseline Gate (GATE-002 / GATE-003)
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  connector-gate-002:
+    name: Connector Typecheck, Security Tests & SBOM (GATE-002)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: connector
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: connector/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - name: Dependency CVE gate (HIGH/CRITICAL, CTL-SC-001)
+        run: npm audit --audit-level=high --omit=dev
+      - name: Generate CycloneDX SBOM (CTL-SC-001)
+        run: npx --yes @cyclonedx/cyclonedx-npm --output-file sbom-connector.cdx.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: connector-sbom-cyclonedx
+          path: connector/sbom-connector.cdx.json
+          retention-days: 90
+
+  windows-agent-x86:
+    name: 32-bit Windows Tray Agent Build & SHA-256 (DEC-002)
+    runs-on: windows-latest
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - name: Publish 32-bit (win-x86) single-file agent
+        working-directory: windows-agent
+        run: |
+          dotnet publish QbDesktopSyncAgent.csproj -c Release -r win-x86 --self-contained true -p:PublishSingleFile=true -o dist/win-x86
+          $hash = (Get-FileHash dist/win-x86/OpskeepQbSyncAgent.exe -Algorithm SHA256).Hash.ToLower()
+          "$hash  OpskeepQbSyncAgent.exe" | Out-File -Encoding ascii dist/win-x86/OpskeepQbSyncAgent.exe.sha256
+          Get-Content dist/win-x86/OpskeepQbSyncAgent.exe.sha256
+      - name: Attest SLSA Build Level 2 provenance (CTL-SC-001)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: windows-agent/dist/win-x86/OpskeepQbSyncAgent.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-agent-win-x86
+          path: |
+            windows-agent/dist/win-x86/OpskeepQbSyncAgent.exe
+            windows-agent/dist/win-x86/OpskeepQbSyncAgent.exe.sha256
+          retention-days: 90
+
+  infra-synth-check:
+    name: AWS CDK (eu-west-2) Typecheck & Template Tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: infra
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: infra/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+
+  secret-scan:
+    name: Secret Scan (CTL-SECRETS-001)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  baseline-digest-gate:
+    name: Elliot Baseline Digest Gate (GATE-003)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Verify approved security-baseline.yaml against protected digest
+        env:
+          EXPECTED_BASELINE_DIGEST: ${{ secrets.EXPECTED_BASELINE_DIGEST }}
+        run: |
+          if [ -z "$EXPECTED_BASELINE_DIGEST" ]; then
+            echo "ERROR: Protected secret EXPECTED_BASELINE_DIGEST is not configured." >&2
+            exit 1
+          fi
+          pip install --quiet pyyaml
+          python3 .opskeep/security/scripts/validate_baseline.py security-baseline.yaml \
+            --strict-warnings \
+            --require-approved \
+            --expected-digest "$EXPECTED_BASELINE_DIGEST" \
+            --target development

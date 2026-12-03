@@ -1,0 +1,7 @@
+node_modules/
+dist/
+.env
+*.qbw
+*.qbb
+*.qbm
+.DS_Store

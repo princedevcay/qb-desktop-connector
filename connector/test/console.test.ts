@@ -1,0 +1,128 @@
+import assert from "node:assert/strict";
+import crypto from "node:crypto";
+import http from "node:http";
+import { after, before, describe, it } from "node:test";
+import { hashToken, LocalAesGcmCipher } from "../src/crypto.ts";
+import { OAuthService } from "../src/oauth.ts";
+import { createConnectorApp } from "../src/server.ts";
+import { MemoryConnectorStore } from "../src/store.ts";
+
+describe("Practice Console (Ledger Studio) — Setup, Session & CSRF Suite", () => {
+  const fixedNow = new Date("2026-12-03T10:40:00Z");
+  let server: http.Server;
+  let baseUrl = "";
+  let store: MemoryConnectorStore;
+  let sessionCookie = "";
+  let csrfToken = "";
+
+  before(async () => {
+    const cipher = new LocalAesGcmCipher(crypto.randomBytes(32), "practice-console-test");
+    store = new MemoryConnectorStore({
+      practiceId: "practice-console-test",
+      cipher,
+      operatorTokenHash: hashToken("op_console_test_token_12345"),
+    });
+    store.registerCompany("acme_synthetic", "Acme Synthetic Ltd", fixedNow);
+    const oauth = new OAuthService(store);
+    const app = createConnectorApp({ baseUrl: "http://127.0.0.1", store, oauth, nowFn: () => fixedNow });
+    server = http.createServer(app);
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", () => resolve()));
+    const addr = server.address();
+    assert(addr && typeof addr === "object");
+    baseUrl = `http://127.0.0.1:${addr.port}`;
+  });
+
+  after(async () => {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  });
+
+  it("enforces single-use setup link, mandatory disclosure, HttpOnly cookie, and 410 on replay", async () => {
+    const { setup_token } = store.createSetupLink(600_000, fixedNow);
+
+    const getRes = await fetch(`${baseUrl}/setup/${setup_token}`);
+    assert.equal(getRes.status, 200);
+    const setupHtml = await getRes.text();
+    assert.match(setupHtml, /Set up your QuickBooks Connector/);
+
+    // Missing disclosure rejected
+    const noCheck = await fetch(`${baseUrl}/setup/${setup_token}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: "",
+      redirect: "manual",
+    });
+    assert.equal(noCheck.status, 400);
+
+    // Accepted disclosure creates HttpOnly session cookie
+    const okPost = await fetch(`${baseUrl}/setup/${setup_token}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: "accept_disclosure=yes",
+      redirect: "manual",
+    });
+    assert.equal(okPost.status, 303);
+    const setCookie = okPost.headers.get("set-cookie") ?? "";
+    assert.match(setCookie, /HttpOnly/);
+    assert.match(setCookie, /SameSite=Lax/);
+    sessionCookie = setCookie.split(";")[0]!;
+
+    // Replaying the same setup link returns 410 and reveals no client names
+    const replay = await fetch(`${baseUrl}/setup/${setup_token}`);
+    assert.equal(replay.status, 410);
+    const replayText = await replay.text();
+    assert(!replayText.includes("Acme Synthetic Ltd"));
+  });
+
+  it("renders Ledger Studio HTML with zero inline scripts/styles, dark-mode meta, and native <dialog>", async () => {
+    const res = await fetch(`${baseUrl}/`, { headers: { Cookie: sessionCookie } });
+    assert.equal(res.status, 200);
+    const html = await res.text();
+    assert.match(html, /<meta name="color-scheme" content="light dark"/);
+    assert.match(html, /<dialog id="client-drawer"/);
+    assert.match(html, /<dialog id="confirm-dialog"/);
+    assert(!html.includes("style=\""), "No inline style attributes allowed under strict CSP");
+    const csrfMatch = html.match(/data-csrf="([^"]+)"/);
+    assert(csrfMatch && csrfMatch[1]);
+    csrfToken = csrfMatch[1];
+
+    const cssRes = await fetch(`${baseUrl}/assets/console.css`);
+    assert.equal(cssRes.status, 200);
+    const jsRes = await fetch(`${baseUrl}/assets/console.js`);
+    assert.equal(jsRes.status, 200);
+  });
+
+  it("enforces CSRF on state-changing routes and allows authenticated console actions", async () => {
+    // Missing CSRF token -> 403
+    const noCsrf = await fetch(`${baseUrl}/api/permissions`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", Cookie: sessionCookie },
+      body: JSON.stringify({ reports: true, invoices_customers: true, bills_vendors: true, accounts_gl: false }),
+    });
+    assert.equal(noCsrf.status, 403);
+
+    // Valid CSRF token -> 200
+    const okPerm = await fetch(`${baseUrl}/api/permissions`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", Cookie: sessionCookie, "X-CSRF-Token": csrfToken },
+      body: JSON.stringify({ reports: true, invoices_customers: true, bills_vendors: true, accounts_gl: false }),
+    });
+    assert.equal(okPerm.status, 200);
+    const permJson = (await okPerm.json()) as { permissions: { bills_vendors: boolean } };
+    assert.equal(permJson.permissions.bills_vendors, true);
+
+    // Generate 10-minute pairing code
+    const pairRes = await fetch(`${baseUrl}/api/pairing/code`, {
+      method: "POST",
+      headers: { Cookie: sessionCookie, "X-CSRF-Token": csrfToken },
+    });
+    assert.equal(pairRes.status, 200);
+    const pairJson = (await pairRes.json()) as { pairing_code: string };
+    assert(pairJson.pairing_code.length >= 16);
+
+    // Console state returns company metadata
+    const stateRes = await fetch(`${baseUrl}/api/console/state`, { headers: { Cookie: sessionCookie } });
+    assert.equal(stateRes.status, 200);
+    const stateJson = (await stateRes.json()) as { companies: Array<{ company_id: string }> };
+    assert.equal(stateJson.companies[0]?.company_id, "acme_synthetic");
+  });
+});

@@ -1,0 +1,23 @@
+{
+  "s_constraint": "Accountants using QuickBooks Desktop (such as Premier 2020 Accountant on a personal Windows laptop) have no cloud API and Composio only supports QuickBooks Online, so Claude on web and mobile cannot reach their clients' books or work when the laptop is off.",
+  "s_evidence": "The user runs QuickBooks Premier 2020 Accountant on a personal Windows laptop for multiple client company files (.QBW). Composio's QuickBooks toolkit only connects to QuickBooks Online.",
+  "s_push": "Having to be at the Windows laptop and manually open each client's QuickBooks Desktop file to look up invoices, bills, or financial reports.",
+  "s_pull": "Ask Claude about any approved client's books (invoices, bills, P&L, balance sheet, general ledger, customers, vendors) from web or mobile 24/7, even when the laptop is off.",
+  "s_anxiety": "Storing multiple clients' financial data in the cloud; accidentally syncing or mixing up two clients' .QBW files; Claude posting unreviewed write entries to a live ledger.",
+  "s_habit": "Opening QuickBooks Premier 2020 Accountant on the Windows laptop and pulling reports or looking up transactions by hand.",
+  "s_existing": "Opskeep Mail Connector pattern (private per-client cloud MCP, OAuth + passkey, AWS KMS, operator status/pause dashboard); Intuit local QuickBooks Desktop SDK (QBXMLRP2); Composio's QuickBooks Online tool set as functional reference.",
+  "s_belief": "accountants on QuickBooks Desktop will use Claude on web and mobile across their clients if each .QBW file is explicitly allow-listed, encrypted in a private connector, and clearly shows when it was last synced",
+  "s_wager": "weeks",
+  "s_outcome": "Accountants on QuickBooks Desktop can query approved clients' books from Claude web and mobile 24/7, with strict client separation and controlled permissions",
+  "s_indicator": ["time_saved", "retention", "errors"],
+  "p_name": "QuickBooks Desktop Connector",
+  "p_summary": "A private, standalone MCP connector and lightweight Windows sync agent that lets an accountant reach multiple QuickBooks Desktop (Premier 2020 Accountant) client files from Claude web and mobile 24/7, with Composio-style QuickBooks tools and per-client permissions.",
+  "p_type": "saas",
+  "p_platform": "both",
+  "p_stage": "new",
+  "u_frequency": "daily",
+  "u_activity": ["searching", "monitoring", "managing"],
+  "u_skill": "mixed",
+  "u_context": ["desk", "moving"],
+  "x_stakes": "high"
+}

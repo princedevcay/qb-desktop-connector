@@ -1,0 +1,610 @@
+{
+  "schema": "opskeep.project-gate/state@1",
+  "project": {
+    "name": "QuickBooks Desktop Connector",
+    "slug": "qb-desktop-connector",
+    "one_liner": "A private, standalone MCP connector and lightweight Windows sync agent that lets an accountant reach multiple QuickBooks Desktop (Premier 2020 Accountant) client files from Claude web and mobile 24/7, with Composio-style QuickBooks tools and per-client permissions.",
+    "created": "2026-12-03"
+  },
+  "intent": [
+    {
+      "label": "Product",
+      "value": "Private per-practice QuickBooks Desktop MCP connector + 32-bit Windows sync agent"
+    },
+    {
+      "label": "Primary user",
+      "value": "Accountant managing multiple client .QBW files in QuickBooks Premier 2020 Accountant"
+    },
+    {
+      "label": "Usage",
+      "value": "Daily, across desktop and mobile via Claude web/mobile"
+    },
+    {
+      "label": "Primary job",
+      "value": "Query client invoices, bills, accounts, and financial reports 24/7 even when the laptop is off"
+    },
+    {
+      "label": "Platform",
+      "value": "Cloud web console (desktop + mobile quick actions) + Windows 32-bit tray agent + Claude MCP"
+    }
+  ],
+  "character": [
+    {
+      "trait": "Trustworthy",
+      "score": 100
+    },
+    {
+      "trait": "Premium",
+      "score": 85
+    },
+    {
+      "trait": "Friendly",
+      "score": 80
+    },
+    {
+      "trait": "Operational",
+      "score": 75
+    }
+  ],
+  "decisions": [
+    {
+      "id": "PG-001",
+      "area": "strategy",
+      "title": "Constraint",
+      "status": "CONFIRMED",
+      "confirmed_via": "interview",
+      "value": "Accountants using QuickBooks Desktop (such as Premier 2020 Accountant on a personal Windows laptop) have no cloud API and Composio only supports QuickBooks Online, so Claude on web and mobile cannot reach their clients' books or work when the laptop is off.",
+      "rationale": "Confirmed in the workshop."
+    },
+    {
+      "id": "PG-002",
+      "area": "strategy",
+      "title": "The bet",
+      "status": "CONFIRMED",
+      "confirmed_via": "interview",
+      "value": "We believe accountants on QuickBooks Desktop will use Claude on web and mobile across their clients if each .QBW file is explicitly allow-listed, encrypted in a private connector, and clearly shows when it was last synced, so we are betting a few weeks that this produces Accountants on QuickBooks Desktop can query approved clients' books from Claude web and mobile 24/7, with strict client separation and controlled permissions; we will watch time saved, retention or repeat use, and fewer errors or incidents.",
+      "rationale": "Confirmed in the workshop.",
+      "depends_on": [
+        "PG-001"
+      ]
+    },
+    {
+      "id": "PG-003",
+      "area": "project",
+      "title": "Standalone per-practice deployment with encrypted cloud sync",
+      "status": "CONFIRMED",
+      "confirmed_via": "interview",
+      "value": "Each accounting practice gets an isolated cloud MCP connector with a dedicated AWS KMS encrypted snapshot store, synced by a lightweight 32-bit Windows agent on the accountant's laptop so Claude web and mobile work 24/7 even when the laptop is off.",
+      "rationale": "QuickBooks Premier 2020 runs on a personal Windows laptop with no Intuit cloud API.",
+      "depends_on": [
+        "PG-001"
+      ]
+    },
+    {
+      "id": "PG-004",
+      "area": "project",
+      "title": "Composio-aligned QuickBooks tool surface",
+      "status": "CONFIRMED",
+      "confirmed_via": "interview",
+      "value": "Expose Composio-style QuickBooks tools (customers, vendors, accounts, invoices, bills, journal entries, P&L, balance sheet, general ledger, aging, trial balance) plus list_companies for multi-client selection.",
+      "rationale": "Matches the accountant's expectation from Composio's QuickBooks toolkit.",
+      "depends_on": [
+        "PG-003"
+      ]
+    },
+    {
+      "id": "PG-005",
+      "area": "users",
+      "title": "Primary user: multi-client accountant",
+      "status": "CONFIRMED",
+      "confirmed_via": "interview",
+      "value": "An accountant running QuickBooks Premier 2020 Accountant on a personal Windows laptop across multiple client .QBW files, checking books daily at a desk and on the move.",
+      "rationale": "Confirmed in the workshop."
+    },
+    {
+      "id": "PG-006",
+      "area": "ux",
+      "title": "Explicit .QBW company allow-list and isolation",
+      "status": "CONFIRMED",
+      "confirmed_via": "interview",
+      "value": "Only explicitly registered .QBW files are synced; every MCP tool requires a company choice and labels every response with company name and last-synced timestamp.",
+      "rationale": "Directly addresses the anxiety of mixing up two clients' books or syncing unregistered files.",
+      "depends_on": [
+        "PG-003",
+        "PG-005"
+      ]
+    },
+    {
+      "id": "PG-007",
+      "area": "ux",
+      "title": "High-stakes confirmations and audit trail",
+      "status": "CONFIRMED",
+      "value": "Require explicit confirmation for widening permissions, adding/removing client files, pausing access, or approving any write action; record tamper-evident activity without financial figures.",
+      "rationale": "High stakes accounting data across multiple clients.",
+      "depends_on": [
+        "PG-005"
+      ],
+      "confirmed_via": "explicit"
+    },
+    {
+      "id": "PG-008",
+      "area": "ux",
+      "title": "Persistent left sidebar navigation",
+      "status": "CONFIRMED",
+      "confirmed_via": "interview",
+      "value": "Persistent left sidebar on desktop for switching between Client files, Sync status, Permissions, Pending actions, and Claude connection; collapses to a clean mobile drawer.",
+      "rationale": "Selected in the workshop for daily multi-client management.",
+      "depends_on": [
+        "PG-005"
+      ]
+    },
+    {
+      "id": "PG-009",
+      "area": "ux",
+      "title": "Sync freshness indicators everywhere",
+      "status": "CONFIRMED",
+      "value": "Show per-company last-synced timestamp, laptop online/offline badge, and stale-data warnings in both the web console and every Claude tool response.",
+      "rationale": "Monitoring and searching synced laptop data requires immediate clarity on freshness.",
+      "depends_on": [
+        "PG-003"
+      ],
+      "confirmed_via": "explicit"
+    },
+    {
+      "id": "PG-010",
+      "area": "responsive",
+      "title": "Desktop + quick-action mobile experience",
+      "status": "CONFIRMED",
+      "confirmed_via": "interview",
+      "value": "Full setup and client-file management on desktop; mobile focuses on quick actions (check sync status, pause access, approve/reject queued items, and sign in to Claude).",
+      "rationale": "Selected desktop + phone with quick mobile actions in the workshop.",
+      "depends_on": [
+        "PG-008"
+      ]
+    },
+    {
+      "id": "PG-011",
+      "area": "visual",
+      "title": "Friendly, trustworthy, premium visual tone",
+      "status": "CONFIRMED",
+      "confirmed_via": "interview",
+      "value": "Warm, approachable, high-trust interface using elevated cards and blue accents rather than harsh developer-console chrome.",
+      "rationale": "Selected friendly direction, elevated surfaces, and blue accent in the workshop."
+    },
+    {
+      "id": "PG-012",
+      "area": "visual",
+      "title": "Light-first theme with dark support",
+      "status": "CONFIRMED",
+      "value": "Light-first interface that respects device preference, with full WCAG AA dark tokens defined from day one.",
+      "rationale": "Matches financial clarity expectations and Mail Connector precedent.",
+      "depends_on": [
+        "PG-011"
+      ],
+      "confirmed_via": "explicit"
+    },
+    {
+      "id": "PG-013",
+      "area": "visual",
+      "title": "Plain-language copy and error recovery",
+      "status": "CONFIRMED",
+      "value": "Avoid raw QBXML, COM, or OAuth jargon in client-facing screens; explain offline-laptop or QuickBooks-certificate issues in plain steps with a retry action.",
+      "rationale": "Mixed technical comfort among accountants; matches Mail Connector UX standards.",
+      "depends_on": [
+        "PG-005"
+      ],
+      "confirmed_via": "explicit"
+    },
+    {
+      "id": "PG-014",
+      "area": "accessibility",
+      "title": "WCAG 2.2 AA baseline",
+      "status": "CONFIRMED",
+      "confirmed_via": "interview",
+      "value": "Full keyboard operation, visible focus rings, 4.5:1 text contrast, and status shown with words and icons (never colour alone).",
+      "rationale": "Baseline accessibility standard."
+    },
+    {
+      "id": "PG-015",
+      "area": "screens",
+      "title": "Windows tray agent UI",
+      "status": "CONFIRMED",
+      "value": "Minimal native Windows tray window showing paired status, registered .QBW company files with last-sync times, a one-click 'Sync now' button, and a Pause toggle.",
+      "rationale": "Accountant needs an effortless way to register .QBW files and confirm sync health on their laptop.",
+      "depends_on": [
+        "PG-003",
+        "PG-006"
+      ],
+      "confirmed_via": "explicit"
+    },
+    {
+      "id": "PG-016",
+      "area": "screens",
+      "title": "Operator status and pause dashboard",
+      "status": "CONFIRMED",
+      "value": "Local operator dashboard (same pattern as Mail Connector) showing each practice connector's health, last laptop sync, activity counts, and instant pause — never showing financial figures or client names.",
+      "rationale": "Reuses proven Mail Connector operations model.",
+      "depends_on": [
+        "PG-003"
+      ],
+      "confirmed_via": "explicit"
+    },
+    {
+      "id": "PG-017",
+      "area": "project",
+      "title": "Write tools scope for v1",
+      "status": "CONFIRMED",
+      "rationale": "Determines whether v1 ships read-only first or includes a queued write approval flow.",
+      "depends_on": [
+        "PG-004"
+      ],
+      "question": "Should v1 ship read-only first, or include queued write drafts from day one?",
+      "options": [
+        {
+          "value": "readonly_v1",
+          "label": "Read-only v1 (Recommended)",
+          "hint": "All Composio-style query & report tools across clients first; add queued write drafts in v2."
+        },
+        {
+          "value": "queued_writes_v1",
+          "label": "Read + queued write drafts in v1",
+          "hint": "Include create_customer, create_invoice, and create_bill as pending drafts requiring accountant approval before syncing to .QBW."
+        }
+      ],
+      "value": "Read-only v1 (Recommended)",
+      "choice": "readonly_v1",
+      "confirmed_via": "explicit"
+    },
+    {
+      "id": "PG-018",
+      "area": "ux",
+      "title": "Multi-client .QBW sync trigger",
+      "status": "CONFIRMED",
+      "rationale": "QuickBooks Desktop 2020 can only open one .QBW file at a time, so multi-client freshness depends on how the laptop syncs inactive files.",
+      "depends_on": [
+        "PG-003",
+        "PG-006"
+      ],
+      "question": "How should the Windows laptop agent sync multiple client .QBW files?",
+      "options": [
+        {
+          "value": "active_plus_manual",
+          "label": "Auto-sync open file + manual 'Sync all' (Recommended)",
+          "hint": "Syncs whichever approved .QBW file is open every 10-15 min, plus a one-click batch sync when QuickBooks is closed."
+        },
+        {
+          "value": "unattended_schedule",
+          "label": "Scheduled unattended batch sync",
+          "hint": "Automatically cycles through each registered .QBW file on a schedule (e.g. nightly) when QuickBooks is closed."
+        }
+      ],
+      "value": "Auto-sync open file + manual 'Sync all' (Recommended)",
+      "choice": "active_plus_manual",
+      "confirmed_via": "explicit"
+    },
+    {
+      "id": "PG-019",
+      "area": "screens",
+      "title": "Web console scope",
+      "status": "CONFIRMED",
+      "rationale": "Decides whether the web UI is a minimal setup/pairing flow (like Mail Connector) or a full multi-client management console.",
+      "depends_on": [
+        "PG-008"
+      ],
+      "question": "How much should live in the web console vs. staying inside Claude?",
+      "options": [
+        {
+          "value": "practice_console",
+          "label": "Practice console (Recommended)",
+          "hint": "Sidebar workspace for managing approved .QBW files, sync freshness, permissions, and Claude sign-in (accounting Q&A stays in Claude)."
+        },
+        {
+          "value": "minimal_setup",
+          "label": "Minimal setup & sign-in only (like Mail Connector)",
+          "hint": "Single-purpose pairing, permission approval, and Claude sign-in pages; no ongoing web dashboard."
+        }
+      ],
+      "value": "Practice console (Recommended)",
+      "choice": "practice_console",
+      "confirmed_via": "explicit"
+    }
+  ],
+  "conflicts": [],
+  "directions": [
+    {
+      "id": "A",
+      "name": "Ledger Studio",
+      "tagline": "Calm, elevated blue cards built for multi-client clarity.",
+      "fit": "Matches your friendly, trustworthy, premium choices with a left sidebar and elevated cards — making it effortless to see which client .QBW files are connected, when each last synced, and what Claude is allowed to do.",
+      "tradeoffs": "Slightly more screen chrome than a bare setup flow; needs disciplined spacing so multi-client lists stay scannable.",
+      "preview": {
+        "nav": "sidebar",
+        "density": 2,
+        "radius": 12,
+        "surface": "elevated",
+        "palette": {
+          "bg": "#f4f7fb",
+          "surface": "#ffffff",
+          "accent": "#1d4ed8",
+          "ink": "#141d2e",
+          "line": "#d7e0ec"
+        }
+      },
+      "foundation": {
+        "Theme": "Light-first with dark mode support",
+        "Navigation": "Persistent left sidebar (collapses to drawer on mobile)",
+        "Content width": "Centered fluid, 1240px max",
+        "Density": "Comfortable medium",
+        "Corner radius": "12px",
+        "Typography": "Plus Jakarta Sans + IBM Plex Mono (timestamps & file paths)",
+        "Primary interaction": "Elevated client cards + slide-over detail/permission drawer",
+        "Mobile strategy": "Quick-action cards (sync status, pause, approve, sign-in)",
+        "Animation": "Gentle state transitions only",
+        "Icons": "Lucide"
+      },
+      "tokens": {
+        "color": {
+          "bg": "#f4f7fb",
+          "surface": "#ffffff",
+          "border": "#d7e0ec",
+          "text": "#141d2e",
+          "muted": "#4a5872",
+          "primary": "#1d4ed8",
+          "primary_contrast": "#ffffff",
+          "success": "#0f6a3b",
+          "warning": "#7a4700",
+          "danger": "#a11d12"
+        },
+        "radius": {
+          "sm": 8,
+          "md": 12,
+          "lg": 16
+        },
+        "font": {
+          "sans": "Plus Jakarta Sans, system-ui, sans-serif",
+          "mono": "IBM Plex Mono, ui-monospace, SFMono-Regular, monospace"
+        },
+        "space": {
+          "unit": 4
+        },
+        "density": {
+          "row_height": 44
+        },
+        "color_dark": {
+          "bg": "#0e1420",
+          "surface": "#161f30",
+          "border": "#2a3750",
+          "text": "#edf2fa",
+          "muted": "#9fb0cc",
+          "primary": "#7aa7ff",
+          "primary_contrast": "#0a1326",
+          "success": "#66d19a",
+          "warning": "#f2c26b",
+          "danger": "#ff9d92"
+        }
+      }
+    },
+    {
+      "id": "B",
+      "name": "Practice Desk",
+      "tagline": "Structured, compact and table-led for high-volume practices.",
+      "fit": "Best if the accountant manages 25+ client .QBW files and prefers dense, sortable tables of sync times, permissions, and activity logs over cards.",
+      "tradeoffs": "Feels more utilitarian and less warm/friendly; tighter rows require more care on mobile screens.",
+      "preview": {
+        "nav": "sidebar",
+        "density": 3,
+        "radius": 6,
+        "surface": "flat",
+        "palette": {
+          "bg": "#f6f7f9",
+          "surface": "#ffffff",
+          "accent": "#1e40af",
+          "ink": "#181d26",
+          "line": "#dce1e8"
+        }
+      },
+      "foundation": {
+        "Theme": "Light-first with dark mode support",
+        "Navigation": "Persistent left sidebar",
+        "Content width": "Fluid",
+        "Density": "Medium-high",
+        "Corner radius": "6px",
+        "Typography": "IBM Plex Sans + IBM Plex Mono",
+        "Primary interaction": "Sortable client tables + inline status toggles",
+        "Mobile strategy": "Compact status list + quick pause",
+        "Animation": "Functional only",
+        "Icons": "Lucide"
+      },
+      "tokens": {
+        "color": {
+          "bg": "#f6f7f9",
+          "surface": "#ffffff",
+          "border": "#dce1e8",
+          "text": "#181d26",
+          "muted": "#525c6d",
+          "primary": "#1e40af",
+          "primary_contrast": "#ffffff",
+          "success": "#0f6a3b",
+          "warning": "#7a4700",
+          "danger": "#a11d12"
+        },
+        "radius": {
+          "sm": 4,
+          "md": 6,
+          "lg": 10
+        },
+        "font": {
+          "sans": "IBM Plex Sans, system-ui, sans-serif",
+          "mono": "IBM Plex Mono, ui-monospace, SFMono-Regular, monospace"
+        },
+        "space": {
+          "unit": 4
+        },
+        "density": {
+          "row_height": 34
+        },
+        "color_dark": {
+          "bg": "#0f1216",
+          "surface": "#171b21",
+          "border": "#2a313a",
+          "text": "#e6e9ee",
+          "muted": "#9aa3b2",
+          "primary": "#8fb0ff",
+          "primary_contrast": "#0b1020",
+          "success": "#66d19a",
+          "warning": "#f2c26b",
+          "danger": "#ff9d92"
+        }
+      }
+    },
+    {
+      "id": "C",
+      "name": "Quiet Vault",
+      "tagline": "Minimal guided setup and sign-in, with everything else inside Claude.",
+      "fit": "Follows the exact Mail Connector philosophy: no ongoing web dashboard at all — just calm, single-column pages to pair the Windows laptop, approve client .QBW files, set permissions, and sign in to Claude.",
+      "tradeoffs": "Faster to build and smaller attack surface, but harder to monitor sync health across many client .QBW files or review queued writes without a sidebar workspace.",
+      "preview": {
+        "nav": "none",
+        "density": 2,
+        "radius": 10,
+        "surface": "elevated",
+        "palette": {
+          "bg": "#f8fafc",
+          "surface": "#ffffff",
+          "accent": "#1e4db7",
+          "ink": "#0f172a",
+          "line": "#dbe3ee"
+        }
+      },
+      "foundation": {
+        "Theme": "Light-first, follows device",
+        "Navigation": "None (single-column guided flows)",
+        "Content width": "Single centred column, 640px max",
+        "Density": "Comfortable for forms",
+        "Corner radius": "10px",
+        "Typography": "IBM Plex Sans + IBM Plex Mono",
+        "Primary interaction": "Guided setup & approval steps",
+        "Mobile strategy": "Single-column sign-in and quick pause",
+        "Animation": "None beyond state changes",
+        "Icons": "Lucide"
+      },
+      "tokens": {
+        "color": {
+          "bg": "#f8fafc",
+          "surface": "#ffffff",
+          "border": "#dbe3ee",
+          "text": "#0f172a",
+          "muted": "#475569",
+          "primary": "#1e4db7",
+          "primary_contrast": "#ffffff",
+          "success": "#0f6a3b",
+          "warning": "#7a4700",
+          "danger": "#a11d12"
+        },
+        "radius": {
+          "sm": 6,
+          "md": 10,
+          "lg": 14
+        },
+        "font": {
+          "sans": "IBM Plex Sans, system-ui, sans-serif",
+          "mono": "IBM Plex Mono, ui-monospace, SFMono-Regular, monospace"
+        },
+        "space": {
+          "unit": 4
+        },
+        "density": {
+          "row_height": 44
+        },
+        "color_dark": {
+          "bg": "#0b1120",
+          "surface": "#131c31",
+          "border": "#273552",
+          "text": "#e2e8f0",
+          "muted": "#94a3b8",
+          "primary": "#84b0ff",
+          "primary_contrast": "#091326",
+          "success": "#66d19a",
+          "warning": "#f2c26b",
+          "danger": "#ff9d92"
+        }
+      }
+    }
+  ],
+  "selected_direction": "A",
+  "risks": [
+    {
+      "id": "R-01",
+      "severity": "high",
+      "text": "Storing encrypted snapshots of multiple clients' financial books in the cloud raises security, retention, and regulatory obligations; must pass Opskeep/Elliot security gate before build."
+    },
+    {
+      "id": "R-02",
+      "severity": "high",
+      "text": "QuickBooks Premier 2020 Accountant opens multiple client .QBW files; without strict company-ID locking, Claude or the sync agent could mix up client data."
+    },
+    {
+      "id": "R-03",
+      "severity": "med",
+      "text": "QuickBooks Desktop 2020 is 32-bit Windows software; the local sync agent must be built as 32-bit (x86) to talk to QBXMLRP2 reliably."
+    },
+    {
+      "id": "R-04",
+      "severity": "med",
+      "text": "Data freshness depends on the personal laptop being awake to sync; stale snapshots could mislead decisions unless 'Data as of' timestamps are prominent."
+    }
+  ],
+  "assumptions": [
+    {
+      "id": "AS-01",
+      "text": "The accountant has Windows admin rights on the laptop to install the 32-bit sync agent and approve the QuickBooks Application Certificate as QuickBooks Admin."
+    },
+    {
+      "id": "AS-02",
+      "text": "The accountant's Claude plan supports adding a custom remote MCP connector usable on both Claude web and Claude mobile."
+    },
+    {
+      "id": "AS-03",
+      "text": "QuickBooks Premier 2020 Accountant local QBSDK (QBXMLRP2) continues to operate locally without Intuit cloud services."
+    }
+  ],
+  "gate": {
+    "status": "approved",
+    "history": [
+      {
+        "at": "2026-12-03T10:04:07Z",
+        "event": "approved",
+        "detail": "via dashboard"
+      }
+    ],
+    "approved_at": "2026-12-03T10:04:07Z",
+    "approval_method": "dashboard"
+  },
+  "strategy": {
+    "constraint": {
+      "statement": "Accountants using QuickBooks Desktop (such as Premier 2020 Accountant on a personal Windows laptop) have no cloud API and Composio only supports QuickBooks Online, so Claude on web and mobile cannot reach their clients' books or work when the laptop is off.",
+      "evidence": "The user runs QuickBooks Premier 2020 Accountant on a personal Windows laptop for multiple client company files (.QBW). Composio's QuickBooks toolkit only connects to QuickBooks Online."
+    },
+    "forces": {
+      "push": "Having to be at the Windows laptop and manually open each client's QuickBooks Desktop file to look up invoices, bills, or financial reports.",
+      "pull": "Ask Claude about any approved client's books (invoices, bills, P&L, balance sheet, general ledger, customers, vendors) from web or mobile 24/7, even when the laptop is off.",
+      "anxiety": "Storing multiple clients' financial data in the cloud; accidentally syncing or mixing up two clients' .QBW files; Claude posting unreviewed write entries to a live ledger.",
+      "habit": "Opening QuickBooks Premier 2020 Accountant on the Windows laptop and pulling reports or looking up transactions by hand."
+    },
+    "existing_assets": [
+      "Opskeep Mail Connector pattern (private per-client cloud MCP, OAuth + passkey, AWS KMS, operator status/pause dashboard)",
+      "Intuit local QuickBooks Desktop SDK (QBXMLRP2)",
+      "Composio's QuickBooks Online tool set as functional reference"
+    ],
+    "bet": {
+      "belief": "accountants on QuickBooks Desktop will use Claude on web and mobile across their clients if each .QBW file is explicitly allow-listed, encrypted in a private connector, and clearly shows when it was last synced",
+      "wager": "a few weeks",
+      "expected_outcome": "Accountants on QuickBooks Desktop can query approved clients' books from Claude web and mobile 24/7, with strict client separation and controlled permissions",
+      "leading_indicator": "time saved, retention or repeat use, and fewer errors or incidents"
+    },
+    "outcomes": [
+      "Accountants on QuickBooks Desktop can query approved clients' books from Claude web and mobile 24/7, with strict client separation and controlled permissions",
+      "No client company file is synced or queried without explicit allow-listing and visible data-freshness timestamps"
+    ]
+  }
+}

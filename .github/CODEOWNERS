@@ -1,0 +1,5 @@
+# Protect security baseline, Project Gate seal, and CI gates (CTL-DEP-001, SLSA Source L3)
+/security-baseline.yaml @princedevcay
+/.opskeep/ @princedevcay
+/.github/ @princedevcay
+/infra/ @princedevcay

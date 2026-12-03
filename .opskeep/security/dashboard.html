@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Elliot Security Baseline Review — QuickBooks Desktop Connector (v0.1.0)</title>
+<style>
+  :root {
+    --bg: #f4f7fb; --surface: #ffffff; --border: #d7e0ec; --text: #141d2e; --muted: #4a5872;
+    --primary: #1d4ed8; --primary-soft: #e8effe; --success: #0f6a3b; --success-bg: #e7f6ee;
+    --warning: #7a4700; --warning-bg: #fef4e2; --danger: #a11d12; --danger-bg: #fdeceb;
+    --radius: 12px;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); line-height: 1.5; }
+  .wrap { max-width: 1240px; margin: 0 auto; padding: 28px 20px 64px; }
+  header { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px 28px; margin-bottom: 20px; box-shadow: 0 2px 10px rgba(20,29,46,.04); }
+  .eyebrow { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--primary); margin-bottom: 6px; }
+  h1 { margin: 0 0 8px; font-size: 26px; }
+  .sub { color: var(--muted); margin: 0 0 16px; }
+  .pills { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 999px; font-size: 12px; font-weight: 700; border: 1px solid transparent; }
+  .pill.danger { background: var(--danger-bg); color: var(--danger); border-color: #f6c8c4; }
+  .pill.warn { background: var(--warning-bg); color: var(--warning); border-color: #f3d79e; }
+  .pill.info { background: var(--primary-soft); color: var(--primary); border-color: #c7d8fc; }
+  .pill.ok { background: var(--success-bg); color: var(--success); border-color: #b7e3cb; }
+  .mono { font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace; font-size: 12.5px; }
+  .constraint { background: #eef4ff; border-left: 4px solid var(--primary); padding: 14px 16px; border-radius: 8px; margin: 16px 0 0; }
+  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; }
+  .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin-top: 16px; }
+  .stat { background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
+  .stat .k { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 700; }
+  .stat .v { font-size: 16px; font-weight: 700; margin-top: 4px; }
+  section { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 22px 24px; margin-bottom: 18px; box-shadow: 0 2px 8px rgba(20,29,46,.03); }
+  h2 { margin: 0 0 12px; font-size: 18px; display: flex; align-items: center; gap: 8px; }
+  .sec-num { background: var(--primary-soft); color: var(--primary); font-size: 12px; font-weight: 800; padding: 2px 8px; border-radius: 6px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { font-size: 11.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); background: #f8fafd; }
+  pre { background: #0e1420; color: #edf2fa; padding: 16px; border-radius: 10px; overflow-x: auto; font-size: 12.5px; line-height: 1.5; }
+  .blocker { border: 1px solid #f3d79e; background: var(--warning-bg); border-radius: 10px; padding: 14px 16px; margin-bottom: 10px; }
+  .blocker strong { color: var(--warning); }
+  .honesty { border: 1px solid var(--border); background: #f8fafd; border-radius: 10px; padding: 12px 16px; font-size: 13px; color: var(--muted); margin-top: 14px; }
+  .tag { display: inline-block; padding: 2px 7px; border-radius: 5px; font-size: 11px; font-weight: 700; background: #eef2f8; color: #2b3a55; margin: 1px 2px 1px 0; }
+  .tag.hi { background: var(--danger-bg); color: var(--danger); }
+  .tag.med { background: var(--warning-bg); color: var(--warning); }
+  .tag.lo { background: var(--success-bg); color: var(--success); }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- 1. Overview & Lock State -->
+  <header>
+    <div class="eyebrow">Opskeep Elliot Security Design Gate • PC-SBD 2.3 • HIGH / FULL Mode</div>
+    <h1>QuickBooks Desktop Connector — Security Baseline v0.1.0</h1>
+    <p class="sub">Private per-practice cloud MCP connector + 32-bit Windows tray sync agent for QuickBooks Premier 2020 Accountant (multi-client .QBW, read-only v1).</p>
+    <div class="pills">
+      <span class="pill warn">STATE: REVIEW_REQUIRED</span>
+      <span class="pill danger">DEVELOPMENT LOCK: LOCKED</span>
+      <span class="pill danger">DEPLOYMENT LOCK: LOCKED</span>
+      <span class="pill info">RISK TIER: HIGH / FULL</span>
+      <span class="pill info">ASVS L2 • SLSA BUILD L2 • SOURCE L3</span>
+      <span class="pill ok">VALIDATOR: PASS (0 errors, 0 warnings)</span>
+    </div>
+    <div class="constraint">
+      <strong>The constraint &amp; its cost:</strong> Accountants using QuickBooks Premier 2020 Accountant on a personal Windows laptop have no cloud API and Composio only supports QuickBooks Online — so every client question forces them back to their Windows laptop to open each <code>.QBW</code> file by hand, and Claude on web or mobile is blind whenever the laptop is closed.
+    </div>
+    <div class="grid-4">
+      <div class="stat"><div class="k">Proposed Approval Scope</div><div class="v mono">development, staging, production:pilot-single-practice</div></div>
+      <div class="stat"><div class="k">Blocking Decisions</div><div class="v" style="color:var(--danger)">3 Open (DEC-001, DEC-002, DEC-003)</div></div>
+      <div class="stat"><div class="k">Crosswalk Coverage</div><div class="v">99.4% (77 PRIMARY items: 99.4%)</div></div>
+      <div class="stat"><div class="k">Computed Design Digest</div><div class="v mono" style="font-size:11px;word-break:break-all">a9c78319dcf9addc9e7c2c5d67a416a904983a5e253a5cc2203ca8edc3af099a</div></div>
+    </div>
+    <div class="honesty">
+      <strong>Honesty boundary:</strong> Pre-implementation baseline only. All technical controls are <code>PLANNED</code> or <code>REQUIRED</code>, all gates are <code>NOT_YET_BUILT</code>, and zero runtime or CI evidence has passed. Standards mappings show which topics the baseline addresses — not certification or verified conformance.
+    </div>
+  </header>
+
+  <!-- 2. Architecture & Trust Boundaries -->
+  <section>
+    <h2><span class="sec-num">02</span> Architecture, Providers, Exposure &amp; Trust Boundaries</h2>
+<pre>Accountant's Claude (Web / Mobile / Desktop / Code) [CMP-008 • THIRD_PARTY • AI]
+        | OAuth 2.1 + PKCE + Passkey (TB-002)
+        v
+Practice's Private Cloud MCP &amp; Sync API [CMP-002 • INTERNET • AWS]
+        |--- Dedicated AWS KMS Key [CMP-005 • PRIVATE] (AES-256-GCM + company_id AAD)
+        |--- Encrypted Snapshot &amp; Metadata Store [CMP-004 • PRIVATE]
+        ^
+        | Outbound TLS 1.3 + DPAPI Device Token (TB-003)
+32-bit Windows Tray Sync Agent [CMP-003 • PRIVATE • Personal Laptop]
+        | Local QBSDK (QBXMLRP2) + .QBW Allow-List (TB-004)
+        v
+QuickBooks Premier 2020 Accountant (.QBW files) [CMP-007 • PRIVATE]
+
+Practice Console Web UI [CMP-001 • INTERNET] &lt;--- Accountant Browser (TB-001)
+Local Operator Dashboard [CMP-006 • 127.0.0.1] --Operator Token--&gt; /operator/status, /operator/pause (TB-006)</pre>
+    <table>
+      <thead><tr><th>Boundary</th><th>Components</th><th>Protection</th></tr></thead>
+      <tbody>
+        <tr><td class="mono">TB-001</td><td>Browser ↔ Practice Console</td><td>HTTPS, WebAuthn passkey, HttpOnly/SameSite=Lax cookies, strict CSP &amp; CSRF.</td></tr>
+        <tr><td class="mono">TB-002</td><td>Claude ↔ Cloud MCP API</td><td>OAuth 2.1 + S256 PKCE, short-lived tokens (&le;15m), read-only allow-list, untrusted-data framing.</td></tr>
+        <tr><td class="mono">TB-003</td><td>Windows Agent ↔ Cloud Sync API</td><td>Outbound-only TLS 1.3 (zero open laptop ports), DPAPI-protected upload-only device token.</td></tr>
+        <tr><td class="mono">TB-004</td><td>Windows Agent ↔ QB 2020</td><td>Local 32-bit COM/QBXMLRP2, QuickBooks Admin certificate, strict registered CompanyFile ID allow-list.</td></tr>
+        <tr><td class="mono">TB-005</td><td>Cloud API ↔ AWS Data &amp; KMS</td><td>Private AWS IAM least privilege, per-practice KMS key, per-company AAD envelope encryption.</td></tr>
+        <tr><td class="mono">TB-006</td><td>Operator Dashboard ↔ Cloud API</td><td><code>/operator/status</code> &amp; <code>/operator/pause</code> only; hashed operator token; zero financial data or client names.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- 3. Classified Data Flows -->
+  <section>
+    <h2><span class="sec-num">03</span> Classified Data Flows, Storage, Retention &amp; Deletion</h2>
+    <table>
+      <thead><tr><th>ID</th><th>Asset / Flow</th><th>Class</th><th>Storage &amp; Retention</th></tr></thead>
+      <tbody>
+        <tr><td class="mono">AST-001 / FLW-002,003</td><td>Synced client accounting snapshots (COA, Customers, Vendors, Invoices, Bills, JE, Reports)</td><td><span class="tag hi">RESTRICTED</span></td><td>Raw <code>.QBW</code> never leaves laptop. Encrypted JSON snapshots stored per <code>company_id</code> with KMS AAD; wiped immediately on client removal or pilot end.</td></tr>
+        <tr><td class="mono">AST-002 / FLW-001</td><td>Passkey public keys, hashed OAuth/agent/operator tokens</td><td><span class="tag hi">RESTRICTED</span></td><td>Hashes only in cloud store; device token DPAPI-protected on laptop; deleted on revocation or teardown.</td></tr>
+        <tr><td class="mono">AST-003</td><td>Allow-list registry &amp; sync metadata (company IDs, display names, <code>data_as_of</code>)</td><td><span class="tag med">CONFIDENTIAL</span></td><td>Private AWS store; deleted on connector teardown.</td></tr>
+        <tr><td class="mono">AST-004 / FLW-004</td><td>Tamper-evident hash-chained activity &amp; sync log</td><td><span class="tag">INTERNAL</span></td><td>Zero financial amounts, memos, or customer/vendor names. 90-day pilot retention.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- 4. Identity & Authorization Matrix -->
+  <section>
+    <h2><span class="sec-num">04</span> Identity &amp; Authorization Matrix</h2>
+    <table>
+      <thead><tr><th>ID</th><th>Identity</th><th>Type</th><th>Auth</th><th>Allowed</th><th>Forbidden</th></tr></thead>
+      <tbody>
+        <tr><td class="mono">ID-001</td><td>Accountant (Practice Owner)</td><td>HUMAN</td><td>WebAuthn passkey</td><td>Manage `.QBW` allow-list, read-only permissions, pair/unpair laptop, authorize/pause Claude</td><td>Post writes via MCP in v1; access another practice's stack</td></tr>
+        <tr><td class="mono">ID-002</td><td>32-bit Windows Tray Agent</td><td>WORKLOAD</td><td>DPAPI device token (TLS 1.3)</td><td>Upload encrypted snapshots for registered `company_id`s; heartbeat</td><td>Query snapshots; modify `.QBW` files; change permissions</td></tr>
+        <tr><td class="mono">ID-003</td><td>Claude AI Assistant</td><td>AGENT</td><td>OAuth 2.1 + PKCE token</td><td>Enabled read-only QuickBooks MCP tools + `list_companies`</td><td>Any write/delete; unregistered `.QBW`; unlabelled multi-client queries; infra creds</td></tr>
+        <tr><td class="mono">ID-004</td><td>Opskeep Operator</td><td>HUMAN</td><td>Local operator token + AWS MFA</td><td>Read aggregate health/counts; immediate pause; teardown</td><td>Read financial snapshots or client names; unpause or widen permissions</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- 5. AI & Agent Controls -->
+  <section>
+    <h2><span class="sec-num">05</span> AI &amp; Agent Controls (<code>ai_profile</code> / AG-01 to AG-12)</h2>
+    <div class="grid-2">
+      <div class="stat"><div class="k">Indirect Prompt Injection (AG-01 / CTL-AI-001)</div><p style="margin:6px 0 0;font-size:13px">All QuickBooks memos, notes, and names returned inside structured JSON with explicit untrusted-data framing. Seeded injection test required in <code>GATE-002</code>.</p></div>
+      <div class="stat"><div class="k">Strict Read-Only Allow-List (AG-03, AG-04 / CTL-AI-002)</div><p style="margin:6px 0 0;font-size:13px">Zero write tools in v1. Every company-scoped tool requires an explicit allow-listed <code>company_id</code>. Claude holds zero KMS/AWS/agent credentials.</p></div>
+      <div class="stat"><div class="k">Prompt Confidentiality (AG-02)</div><p style="margin:6px 0 0;font-size:13px"><code>secrets_in_prompts: false</code>. No tokens, keys, or authorization logic ever enter model context.</p></div>
+      <div class="stat"><div class="k">Freshness &amp; Human Trust (AG-09 / CTL-AI-003)</div><p style="margin:6px 0 0;font-size:13px">Every MCP tool response returns <code>company_name</code>, <code>data_as_of</code> (UTC), and a stale flag so the accountant verifies freshness before acting.</p></div>
+      <div class="stat"><div class="k">Limits &amp; Kill Switch (AG-08, AG-12)</div><p style="margin:6px 0 0;font-size:13px">Per-minute rate limits, &le;100-row pagination caps, and one-click Pause kill-switch in both Practice Console and Operator Dashboard.</p></div>
+      <div class="stat"><div class="k">Memory &amp; Inter-Agent (AG-06, AG-11)</div><p style="margin:6px 0 0;font-size:13px"><code>memory_policy</code> and <code>inter_agent_security</code> are <code>NOT_APPLICABLE</code> (stateless single MCP server; no cross-session AI memory or agent-to-agent bus).</p></div>
+    </div>
+  </section>
+
+  <!-- 6. Threat Model -->
+  <section>
+    <h2><span class="sec-num">06</span> Threat Model</h2>
+    <table>
+      <thead><tr><th>ID</th><th>Threat</th><th>L / I</th><th>Residual</th><th>Controls</th><th>Status</th></tr></thead>
+      <tbody>
+        <tr><td class="mono">THR-001</td><td>Cross-client `.QBW` mix-up or unregistered sync</td><td>HIGH / CRIT</td><td><span class="tag lo">LOW</span></td><td class="mono">CTL-AUTHZ-001, CTL-DATA-001, CTL-AI-002</td><td>OPEN</td></tr>
+        <tr><td class="mono">THR-002</td><td>Indirect prompt injection via QB memos/notes</td><td>MED / HIGH</td><td><span class="tag lo">LOW</span></td><td class="mono">CTL-AI-001, CTL-AI-002, CTL-INPUT-001</td><td>OPEN</td></tr>
+        <tr><td class="mono">THR-003</td><td>Compromise of encrypted cloud snapshots</td><td>MED / CRIT</td><td><span class="tag med">MEDIUM</span></td><td class="mono">CTL-CRYPTO-001, CTL-DATA-001, CTL-SECRETS-001, CTL-CONFIG-001</td><td>OPEN</td></tr>
+        <tr><td class="mono">THR-004</td><td>Stolen personal laptop / agent credentials</td><td>MED / HIGH</td><td><span class="tag lo">LOW</span></td><td class="mono">CTL-AUTH-002, CTL-AUTHZ-002, CTL-REC-001</td><td>OPEN</td></tr>
+        <tr><td class="mono">THR-005</td><td>Practice Console / Claude OAuth takeover</td><td>MED / CRIT</td><td><span class="tag lo">LOW</span></td><td class="mono">CTL-AUTH-001, CTL-SESS-001, CTL-FE-001</td><td>OPEN</td></tr>
+        <tr><td class="mono">THR-006</td><td>Ledger modification or excessive AI agency</td><td>MED / CRIT</td><td><span class="tag lo">LOW</span></td><td class="mono">CTL-AI-002, CTL-API-001, CTL-AUTHZ-001</td><td>OPEN</td></tr>
+        <tr><td class="mono">THR-007</td><td>Tampered Windows binary or supply-chain CVE</td><td>MED / HIGH</td><td><span class="tag lo">LOW</span></td><td class="mono">CTL-SC-001, CTL-DEP-001, CTL-FILE-001</td><td>OPEN</td></tr>
+        <tr><td class="mono">THR-008</td><td>Stale snapshot misleads financial decision</td><td>HIGH / MED</td><td><span class="tag lo">LOW</span></td><td class="mono">CTL-ERR-001, CTL-LOG-001, CTL-AI-003</td><td>OPEN</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- 7. Controls (18 domains) -->
+  <section>
+    <h2><span class="sec-num">07</span> Controls Across All 18 Domains (22 Controls)</h2>
+    <table>
+      <thead><tr><th>ID</th><th>Domain</th><th>Control</th><th>Status</th><th>Standards Refs</th></tr></thead>
+      <tbody>
+        <tr><td class="mono">CTL-AUTH-001</td><td>AUTH</td><td>Passkey login &amp; OAuth 2.1 + S256 PKCE</td><td>PLANNED</td><td class="mono">OWASP-T10-2025:A07, ASVS-5.0:V6, V10</td></tr>
+        <tr><td class="mono">CTL-AUTH-002</td><td>AUTH</td><td>Windows agent 10m pairing &amp; DPAPI token</td><td>PLANNED</td><td class="mono">OWASP-T10-2025:A07, ASVS-5.0:V6</td></tr>
+        <tr><td class="mono">CTL-AUTHZ-001</td><td>AUTHZ</td><td>Company allow-list, read-only v1 &amp; tenant isolation</td><td>PLANNED</td><td class="mono">OWASP-T10-2025:A01, ASVS-5.0:V8, ASI02</td></tr>
+        <tr><td class="mono">CTL-AUTHZ-002</td><td>AUTHZ</td><td>Least-privilege Agent vs Claude vs Operator roles</td><td>PLANNED</td><td class="mono">OWASP-T10-2025:A01, ASVS-5.0:V8, ASI03</td></tr>
+        <tr><td class="mono">CTL-SESS-001</td><td>SESSION</td><td>Short-lived tokens (&le;15m), HttpOnly cookies, instant revoke</td><td>PLANNED</td><td class="mono">OWASP-T10-2025:A07, ASVS-5.0:V7, V9</td></tr>
+        <tr><td class="mono">CTL-INPUT-001</td><td>INPUT</td><td>Strict typed schema validation &amp; parameterized queries</td><td>PLANNED</td><td class="mono">OWASP-T10-2025:A05, ASVS-5.0:V1, V2</td></tr>
+        <tr><td class="mono">CTL-API-001</td><td>API</td><td>Rate limits, &le;100-row pagination caps, payload ceilings</td><td>PLANNED</td><td class="mono">ASVS-5.0:V4, OWASP-LLM-2025:LLM10</td></tr>
+        <tr><td class="mono">CTL-FILE-001</td><td>FILE</td><td>No raw `.QBW` upload; bounded SHA-256 JSON snapshots</td><td>PLANNED</td><td class="mono">ASVS-5.0:V5, OWASP-T10-2025:A08</td></tr>
+        <tr><td class="mono">CTL-FE-001</td><td>FRONTEND</td><td>Strict CSP, HSTS, framing denial &amp; CSRF protection</td><td>PLANNED</td><td class="mono">ASVS-5.0:V3, OWASP-T10-2025:A02</td></tr>
+        <tr><td class="mono">CTL-CRYPTO-001</td><td>CRYPTO</td><td>TLS 1.3 + per-practice AWS KMS envelope encryption (AAD)</td><td>PLANNED</td><td class="mono">OWASP-T10-2025:A04, ASVS-5.0:V11, V12</td></tr>
+        <tr><td class="mono">CTL-SECRETS-001</td><td>SECRETS</td><td>Zero hardcoded secrets, KMS secrets &amp; CI secret scan</td><td>PLANNED</td><td class="mono">SSDF-1.1:PO.5, OWASP-T10-2025:A02</td></tr>
+        <tr><td class="mono">CTL-CONFIG-001</td><td>CONFIG</td><td>Isolated per-practice AWS stack &amp; default-off scopes</td><td>PLANNED</td><td class="mono">OWASP-T10-2025:A02, CISA-SBD:SECURE-DEFAULTS</td></tr>
+        <tr><td class="mono">CTL-DATA-001</td><td>DATA</td><td>Data minimization, zero-financial UI/logs &amp; crypto wipe</td><td>PLANNED</td><td class="mono">ASVS-5.0:V14, OWASP-LLM-2025:LLM02</td></tr>
+        <tr><td class="mono">CTL-ERR-001</td><td>ERROR_HANDLING</td><td>Fail-closed paths &amp; plain-language error recovery</td><td>PLANNED</td><td class="mono">OWASP-T10-2025:A10, ASVS-5.0:V16</td></tr>
+        <tr><td class="mono">CTL-LOG-001</td><td>LOGGING</td><td>Tamper-evident hash-chained logs without financial PII</td><td>PLANNED</td><td class="mono">OWASP-T10-2025:A09, ASVS-5.0:V16, ASI10</td></tr>
+        <tr><td class="mono">CTL-SC-001</td><td>SUPPLY_CHAIN</td><td>Lockfiles, CycloneDX SBOM, CVE gate &amp; signed agent</td><td>PLANNED</td><td class="mono">OWASP-T10-2025:A03, SLSA-1.2:BUILD-L2</td></tr>
+        <tr><td class="mono">CTL-DEP-001</td><td>DEPLOY</td><td>Protected main branch, required checks &amp; digest gate</td><td>PLANNED</td><td class="mono">SLSA-1.2:SOURCE-L3, SSDF-1.1:PS.1</td></tr>
+        <tr><td class="mono">CTL-REC-001</td><td>RECOVERY</td><td>Instant pause kill-switch, PITR backup &amp; tested restore</td><td>PLANNED</td><td class="mono">SSDF-1.1:RV.3, OWASP-ASI-2026:ASI08</td></tr>
+        <tr><td class="mono">CTL-AI-001..003</td><td>AI_AGENT</td><td>Untrusted framing, read-only allow-list, `data_as_of` labels</td><td>PLANNED</td><td class="mono">LLM01, LLM06, LLM09, ASI01, ASI02, ASI09, ASI10</td></tr>
+        <tr><td class="mono">CTL-GOV-001</td><td>GOVERNANCE</td><td>Explicit owner approval gate before implementation</td><td>REQUIRED</td><td class="mono">OWASP-T10-2025:A06, SSDF-1.1:PO.1, PW.2</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- 8. Gates -->
+  <section>
+    <h2><span class="sec-num">08</span> Gates &amp; Evidence</h2>
+    <table>
+      <thead><tr><th>Gate</th><th>Stage</th><th>Blocking</th><th>Status</th><th>Required Evidence</th></tr></thead>
+      <tbody>
+        <tr><td class="mono">GATE-001</td><td>PRE_IMPLEMENTATION</td><td>Yes</td><td><span class="tag hi">NOT_YET_BUILT</span></td><td class="mono">EVD-001 (PENDING — Owner approval + digest)</td></tr>
+        <tr><td class="mono">GATE-002</td><td>PULL_REQUEST</td><td>Yes</td><td><span class="tag hi">NOT_YET_BUILT</span></td><td class="mono">EVD-002 (NOT_YET_BUILT — Security &amp; AI test suite)</td></tr>
+        <tr><td class="mono">GATE-003</td><td>PRE_DEPLOY</td><td>Yes</td><td><span class="tag hi">NOT_YET_BUILT</span></td><td class="mono">EVD-003 (NOT_YET_BUILT — SBOM, SLSA, scans, protected digest)</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- 9, 10, 11 -->
+  <div class="grid-2">
+    <section>
+      <h2><span class="sec-num">09</span> Supply Chain &amp; Engineering</h2>
+      <ul style="margin:0;padding-left:18px;font-size:13.5px">
+        <li><strong>SBOM:</strong> CycloneDX required (<code>PLANNED</code>) for cloud &amp; 32-bit Windows agent.</li>
+        <li><strong>Provenance:</strong> SLSA Build Level 2 signed provenance + SLSA Source Level 3 protected branch &amp; required checks.</li>
+        <li><strong>CVE Gate:</strong> Lockfiles mandatory; blocks <code>HIGH</code> &amp; <code>CRITICAL</code> CVEs; 7-day remediation SLA.</li>
+        <li><strong>Disclosure:</strong> <code>security@princecaleb.dev</code>.</li>
+      </ul>
+    </section>
+    <section>
+      <h2><span class="sec-num">10</span> Monitoring &amp; <span class="sec-num">11</span> Recovery</h2>
+      <ul style="margin:0;padding-left:18px;font-size:13.5px">
+        <li><strong>Signals:</strong> <code>MON-001</code> failed auth spikes, <code>MON-002</code> MCP query/denial spikes, <code>MON-003</code> laptop sync staleness or QBSDK errors (Handoff: <code>NOT_CONFIGURED</code>, provider <code>NONE</code>).</li>
+        <li><strong>Kill Switch:</strong> One-click Pause in Practice Console &amp; Operator Dashboard immediately revokes Claude &amp; agent tokens.</li>
+        <li><strong>Recovery:</strong> AWS PITR + authoritative local <code>.QBW</code> rebuild + cryptographic wipe on pilot end.</li>
+      </ul>
+    </section>
+  </div>
+
+  <!-- 12. Regulatory & Approval Blockers -->
+  <section>
+    <h2><span class="sec-num">12</span> Regulatory Context, Open Decisions &amp; Approval Blockers</h2>
+    <table style="margin-bottom:16px">
+      <thead><tr><th>Regime</th><th>Status</th><th>Notes</th></tr></thead>
+      <tbody>
+        <tr><td>UK GDPR &amp; Data Protection Act 2018</td><td><span class="tag info">APPLICABLE</span></td><td>Client invoices, customers &amp; vendors contain UK personal data processed in cloud &amp; Claude.</td></tr>
+        <tr><td>Accounting practice confidentiality / client engagement terms</td><td><span class="tag hi">NOT_ASSESSED (BLOCKS)</span></td><td>Must be assessed &amp; decided via <code>DEC-003</code> before HIGH-tier approval.</td></tr>
+        <tr><td>PCI-DSS</td><td><span class="tag">NOT_APPLICABLE</span></td><td>Read-only accounting connector; zero payment card data or processing.</td></tr>
+      </tbody>
+    </table>
+
+    <div class="blocker"><strong>DEC-001 (Blocking): Cloud hosting region</strong> — Choose <code>AWS eu-west-2 (London)</code> (recommended for UK practices) or <code>AWS eu-west-1 (Ireland)</code> (matches Mail Connector).</div>
+    <div class="blocker"><strong>DEC-002 (Blocking): Windows tray agent code-signing</strong> — Authenticode signed installer vs. SHA-256 verified unsigned pilot-only build (with documented SmartScreen warning).</div>
+    <div class="blocker"><strong>DEC-003 (Blocking): Regulatory &amp; client confidentiality sign-off</strong> — Start pilot on synthetic/test <code>.QBW</code> files first, or confirm written practice/client consent for real books.</div>
+    <div class="honesty"><strong>DEC-004 (Non-blocking):</strong> Keep <code>HIGH</code> for single-practice pilot; reassess for <code>CRITICAL</code> (ASVS L3, SLSA L3, independent pentest) before onboarding additional accounting practices.</div>
+  </section>
+
+</div>
+</body>
+</html>
