@@ -1,0 +1,10 @@
+title = "Gitleaks config for QuickBooks Desktop Connector"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Project Gate seal contains public SHA-256 file integrity hashes for design tokens.json, not credentials."
+paths = [
+  '''^\.opskeep/project-gate/gate\.json$'''
+]

@@ -24,7 +24,7 @@ public sealed class QbXmlClient
         return ExecuteSession(qbwFilePath, (rp, ticket) =>
         {
             var currentPath = (string)(rp.GetCurrentCompanyFileName(ticket) ?? qbwFilePath);
-            var companyXml = SendQbXml(rp, ticket, "<CompanyQueryRq />");
+            XDocument companyXml = SendQbXml((object)rp, ticket, "<CompanyQueryRq />");
             var companyName = companyXml.Descendants("CompanyName").FirstOrDefault()?.Value?.Trim();
             if (string.IsNullOrWhiteSpace(companyName))
             {
@@ -51,7 +51,7 @@ public sealed class QbXmlClient
                     $"Safety stop: QuickBooks currently has a different company file open than '{approvedCompany.CompanyName}'.");
             }
 
-            var companyXml = SendQbXml(rp, ticket, "<CompanyQueryRq />");
+            XDocument companyXml = SendQbXml((object)rp, ticket, "<CompanyQueryRq />");
             var liveCompanyName = companyXml.Descendants("CompanyName").FirstOrDefault()?.Value?.Trim() ?? approvedCompany.CompanyName;
 
             var snapshot = new CompanySnapshot
@@ -59,13 +59,13 @@ public sealed class QbXmlClient
                 CompanyId = approvedCompany.CompanyId,
                 CompanyName = liveCompanyName,
                 SyncedAt = DateTimeOffset.UtcNow.ToString("O"),
-                Accounts = QueryAccounts(rp, ticket),
-                Customers = QueryCustomers(rp, ticket),
-                Vendors = QueryVendors(rp, ticket),
-                Invoices = QueryInvoices(rp, ticket),
-                Bills = QueryBills(rp, ticket),
-                JournalEntries = QueryJournalEntries(rp, ticket),
-                Reports = QueryStandardReports(rp, ticket),
+                Accounts = QueryAccounts((object)rp, ticket),
+                Customers = QueryCustomers((object)rp, ticket),
+                Vendors = QueryVendors((object)rp, ticket),
+                Invoices = QueryInvoices((object)rp, ticket),
+                Bills = QueryBills((object)rp, ticket),
+                JournalEntries = QueryJournalEntries((object)rp, ticket),
+                Reports = QueryStandardReports((object)rp, ticket),
             };
             return snapshot;
         });
@@ -113,8 +113,9 @@ public sealed class QbXmlClient
         }
     }
 
-    private static XDocument SendQbXml(dynamic rp, string ticket, string innerRequestXml)
+    private static XDocument SendQbXml(object rpObj, string ticket, string innerRequestXml)
     {
+        dynamic rp = rpObj;
         var envelope =
             $"<?xml version=\"1.0\" encoding=\"utf-8\"?>" +
             $"<?qbxml version=\"{QbXmlVersion}\"?>" +
@@ -124,7 +125,7 @@ public sealed class QbXmlClient
         return XDocument.Parse(responseXml);
     }
 
-    private static List<AccountRecord> QueryAccounts(dynamic rp, string ticket)
+    private static List<AccountRecord> QueryAccounts(object rp, string ticket)
     {
         var doc = SendQbXml(rp, ticket, "<AccountQueryRq />");
         return doc.Descendants("AccountRet").Select(el => new AccountRecord
@@ -139,7 +140,7 @@ public sealed class QbXmlClient
         }).ToList();
     }
 
-    private static List<CustomerRecord> QueryCustomers(dynamic rp, string ticket)
+    private static List<CustomerRecord> QueryCustomers(object rp, string ticket)
     {
         var doc = SendQbXml(rp, ticket, "<CustomerQueryRq />");
         return doc.Descendants("CustomerRet").Select(el => new CustomerRecord
@@ -154,7 +155,7 @@ public sealed class QbXmlClient
         }).ToList();
     }
 
-    private static List<VendorRecord> QueryVendors(dynamic rp, string ticket)
+    private static List<VendorRecord> QueryVendors(object rp, string ticket)
     {
         var doc = SendQbXml(rp, ticket, "<VendorQueryRq />");
         return doc.Descendants("VendorRet").Select(el => new VendorRecord
@@ -169,7 +170,7 @@ public sealed class QbXmlClient
         }).ToList();
     }
 
-    private static List<InvoiceRecord> QueryInvoices(dynamic rp, string ticket)
+    private static List<InvoiceRecord> QueryInvoices(object rp, string ticket)
     {
         var doc = SendQbXml(rp, ticket, "<InvoiceQueryRq><IncludeLineItems>true</IncludeLineItems></InvoiceQueryRq>");
         return doc.Descendants("InvoiceRet").Select(el =>
@@ -203,7 +204,7 @@ public sealed class QbXmlClient
         }).ToList();
     }
 
-    private static List<BillRecord> QueryBills(dynamic rp, string ticket)
+    private static List<BillRecord> QueryBills(object rp, string ticket)
     {
         var doc = SendQbXml(rp, ticket, "<BillQueryRq><IncludeLineItems>true</IncludeLineItems></BillQueryRq>");
         return doc.Descendants("BillRet").Select(el =>
@@ -231,7 +232,7 @@ public sealed class QbXmlClient
         }).ToList();
     }
 
-    private static List<JournalEntryRecord> QueryJournalEntries(dynamic rp, string ticket)
+    private static List<JournalEntryRecord> QueryJournalEntries(object rp, string ticket)
     {
         var doc = SendQbXml(rp, ticket, "<JournalEntryQueryRq><IncludeLineItems>true</IncludeLineItems></JournalEntryQueryRq>");
         return doc.Descendants("JournalEntryRet").Select(el =>
@@ -270,7 +271,7 @@ public sealed class QbXmlClient
         }).ToList();
     }
 
-    private static List<ReportSnapshot> QueryStandardReports(dynamic rp, string ticket)
+    private static List<ReportSnapshot> QueryStandardReports(object rp, string ticket)
     {
         var today = DateTime.UtcNow.ToString("yyyy-MM-dd");
         var ytdStart = $"{DateTime.UtcNow.Year}-01-01";
