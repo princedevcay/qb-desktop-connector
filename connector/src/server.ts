@@ -19,9 +19,12 @@ import {
 import type { ConsoleSessionRecord, MemoryConnectorStore } from "./store.ts";
 import { renderPracticeConsoleHtml, renderSetupPageHtml } from "./ui/templates.ts";
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const CONSOLE_CSS = fs.readFileSync(path.join(__dirname, "ui", "console.css"), "utf8");
-const CONSOLE_JS = fs.readFileSync(path.join(__dirname, "ui", "console.js"), "utf8");
+const currentDir =
+  typeof __dirname === "string"
+    ? __dirname
+    : path.dirname(fileURLToPath(import.meta.url));
+const CONSOLE_CSS = fs.readFileSync(path.join(currentDir, "ui", "console.css"), "utf8");
+const CONSOLE_JS = fs.readFileSync(path.join(currentDir, "ui", "console.js"), "utf8");
 
 function parseCookies(header: string | undefined): Record<string, string> {
   const out: Record<string, string> = {};

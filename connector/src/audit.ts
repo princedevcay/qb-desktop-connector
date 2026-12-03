@@ -69,6 +69,11 @@ export class AuditLog {
     return this.entries;
   }
 
+  loadEntries(entries: AuditEntry[]): void {
+    this.entries.length = 0;
+    this.entries.push(...entries);
+  }
+
   verifyChain(): boolean {
     let expectedPrev = GENESIS_HASH;
     for (let i = 0; i < this.entries.length; i++) {
