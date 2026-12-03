@@ -60,30 +60,63 @@ public sealed class SyncCoordinator
         SaveConfig();
     }
 
-    public RegisteredCompanyConfig RegisterCurrentlyOpenCompany(string companyId)
-    {
-        var info = _qb.InspectCompany("");
-        var normalizedId = companyId.Trim();
-        var existing = Config.ApprovedCompanies.FirstOrDefault(c =>
-            string.Equals(c.CompanyId, normalizedId, StringComparison.OrdinalIgnoreCase));
+    public OpenCompanyInfo InspectCurrentlyOpenCompany() => _qb.InspectCompany("");
 
+    public async Task<RegisteredCompanyConfig> ApproveAndSyncOpenCompanyAsync(OpenCompanyInfo info)
+    {
+        if (Config.Paused) throw new InvalidOperationException("Sync is paused. Resume sync first.");
+        var token = _secrets.LoadDeviceToken() ?? throw new InvalidOperationException("Laptop is not paired yet. Click 'Pair laptop…' first.");
+
+        var companyId = BuildCompanyId(info.CompanyName, info.QbwFilePath);
+
+        using var regReq = new HttpRequestMessage(HttpMethod.Post, $"{Config.ConnectorBaseUrl}/sync/register-company");
+        regReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        regReq.Content = JsonContent.Create(new { company_id = companyId, company_name = info.CompanyName });
+        using var regRes = await _http.SendAsync(regReq);
+        if (!regRes.IsSuccessStatusCode)
+        {
+            throw new InvalidOperationException($"Could not register '{info.CompanyName}' with your connector (HTTP {(int)regRes.StatusCode}).");
+        }
+
+        var existing = Config.ApprovedCompanies.FirstOrDefault(c =>
+            string.Equals(c.CompanyId, companyId, StringComparison.OrdinalIgnoreCase));
+
+        RegisteredCompanyConfig entry;
         if (existing is not null)
         {
             existing.CompanyName = info.CompanyName;
             existing.QbwFilePath = info.QbwFilePath;
-            SaveConfig();
-            return existing;
+            entry = existing;
         }
-
-        var entry = new RegisteredCompanyConfig
+        else
         {
-            CompanyId = normalizedId,
-            CompanyName = info.CompanyName,
-            QbwFilePath = info.QbwFilePath,
-        };
-        Config.ApprovedCompanies.Add(entry);
+            entry = new RegisteredCompanyConfig
+            {
+                CompanyId = companyId,
+                CompanyName = info.CompanyName,
+                QbwFilePath = info.QbwFilePath,
+            };
+            Config.ApprovedCompanies.Add(entry);
+        }
         SaveConfig();
+
+        await ExtractAndUploadAsync(entry, token, useCurrentlyOpenFile: true);
         return entry;
+    }
+
+    private static string BuildCompanyId(string companyName, string qbwFilePath)
+    {
+        var sb = new StringBuilder();
+        foreach (var ch in companyName.ToLowerInvariant())
+        {
+            if (char.IsAsciiLetterOrDigit(ch)) sb.Append(ch);
+            else if (sb.Length > 0 && sb[^1] != '_') sb.Append('_');
+            if (sb.Length >= 28) break;
+        }
+        var slug = sb.ToString().Trim('_');
+        if (slug.Length < 3) slug = "client";
+        var suffix = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Path.GetFullPath(qbwFilePath).ToLowerInvariant()))).ToLowerInvariant()[..6];
+        return $"{slug}_{suffix}";
     }
 
     /// <summary>

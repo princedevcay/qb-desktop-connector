@@ -64,7 +64,7 @@ public sealed class TrayForm : Form
 
         _syncOpenBtn.Click += async (_, _) => await RunActionAsync(() => _sync.SyncCurrentlyOpenIfApprovedAsync());
         _syncAllBtn.Click += async (_, _) => await RunActionAsync(() => _sync.SyncAllApprovedAsync());
-        _addOpenBtn.Click += (_, _) => HandleAddOpenCompany();
+        _addOpenBtn.Click += async (_, _) => await HandleAddOpenCompanyAsync();
         _pairBtn.Click += async (_, _) => await HandlePairAsync();
         _pauseBtn.Click += (_, _) =>
         {
@@ -131,28 +131,37 @@ public sealed class TrayForm : Form
         }
     }
 
-    private void HandleAddOpenCompany()
+    private async Task HandleAddOpenCompanyAsync()
     {
-        var id = Prompt("Register Open Company File", "Enter the Company ID from Practice Console (e.g. acme_ltd):");
-        if (string.IsNullOrWhiteSpace(id)) return;
+        if (!_sync.IsPaired)
+        {
+            MessageBox.Show("Please click 'Pair laptop…' first.", "Not paired yet", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return;
+        }
 
-        var confirm = MessageBox.Show(
-            $"Approve the currently open QuickBooks company file under ID '{id.Trim()}' for read-only encrypted syncing?",
-            "Confirm client file approval",
-            MessageBoxButtons.YesNo,
-            MessageBoxIcon.Question);
-        if (confirm != DialogResult.Yes) return;
-
+        QuickBooks.OpenCompanyInfo openInfo;
         try
         {
-            var added = _sync.RegisterCurrentlyOpenCompany(id);
-            _statusLabel.Text = $"Approved '{added.CompanyName}' ({added.CompanyId}).";
-            RefreshUi();
+            openInfo = _sync.InspectCurrentlyOpenCompany();
         }
         catch (Exception ex)
         {
             MessageBox.Show(ex.Message, "Could not read QuickBooks", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
         }
+
+        var confirm = MessageBox.Show(
+            $"Approve '{openInfo.CompanyName}' for Claude read-only access and sync now?\n\nFile: {openInfo.QbwFilePath}",
+            "Approve client file",
+            MessageBoxButtons.YesNo,
+            MessageBoxIcon.Question);
+        if (confirm != DialogResult.Yes) return;
+
+        await RunActionAsync(async () =>
+        {
+            var added = await _sync.ApproveAndSyncOpenCompanyAsync(openInfo);
+            return $"Approved & synced '{added.CompanyName}' at {DateTime.Now:HH:mm}.";
+        });
     }
 
     private async Task HandlePairAsync()
