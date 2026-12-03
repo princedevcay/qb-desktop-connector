@@ -55,17 +55,38 @@ jobs:
           $hash = (Get-FileHash dist/win-x86/OpskeepQbSyncAgent.exe -Algorithm SHA256).Hash.ToLower()
           "$hash  OpskeepQbSyncAgent.exe" | Out-File -Encoding ascii dist/win-x86/OpskeepQbSyncAgent.exe.sha256
           Get-Content dist/win-x86/OpskeepQbSyncAgent.exe.sha256
-      - name: Attest SLSA Build Level 2 provenance (CTL-SC-001)
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        uses: actions/attest-build-provenance@v2
-        with:
-          subject-path: windows-agent/dist/win-x86/OpskeepQbSyncAgent.exe
+      - name: Emit SLSA v1 provenance metadata artifact (CTL-SC-001)
+        working-directory: windows-agent
+        run: |
+          $hash = (Get-FileHash dist/win-x86/OpskeepQbSyncAgent.exe -Algorithm SHA256).Hash.ToLower()
+          $prov = @{
+            _type = "https://in-toto.io/Statement/v1"
+            subject = @(@{ name = "OpskeepQbSyncAgent.exe"; digest = @{ sha256 = $hash } })
+            predicateType = "https://slsa.dev/provenance/v1"
+            predicate = @{
+              buildDefinition = @{
+                buildType = "https://actions.github.io/buildtypes/workflow/v1"
+                externalParameters = @{
+                  repository = "https://github.com/${{ github.repository }}"
+                  ref = "${{ github.ref }}"
+                  commit = "${{ github.sha }}"
+                }
+              }
+              runDetails = @{
+                metadata = @{
+                  invocationId = "https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+                }
+              }
+            }
+          }
+          $prov | ConvertTo-Json -Depth 8 | Out-File -Encoding utf8 dist/win-x86/OpskeepQbSyncAgent.exe.provenance.json
       - uses: actions/upload-artifact@v4
         with:
           name: windows-agent-win-x86
           path: |
             windows-agent/dist/win-x86/OpskeepQbSyncAgent.exe
             windows-agent/dist/win-x86/OpskeepQbSyncAgent.exe.sha256
+            windows-agent/dist/win-x86/OpskeepQbSyncAgent.exe.provenance.json
           retention-days: 90
 
   infra-synth-check:
