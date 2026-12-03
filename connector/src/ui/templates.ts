@@ -223,16 +223,65 @@ export function renderSetupPageHtml(setupToken: string, isValid: boolean): strin
       <h1>Set up your QuickBooks Connector</h1>
       <div class="banner info">
         <div>
-          <strong>Before you begin:</strong> Only client QuickBooks files you explicitly approve on your Windows laptop will be synced as encrypted, read-only snapshots to your private UK cloud connector so Claude web and mobile can answer questions when your laptop is off. Claude cannot edit or post to your books in v1.
+          <strong>Before you begin:</strong> Only client QuickBooks files you explicitly approve on your Windows laptop will be synced as encrypted, read-only snapshots to your private AWS Ireland (eu-west-1) connector so Claude web and mobile can answer questions when your laptop is off. Claude cannot edit or post to your books in v1. At the end of the pilot, all stored snapshots are wiped automatically.
         </div>
       </div>
       <form method="POST" action="/setup/${escapeHtml(setupToken)}" class="stack">
         <label class="check-label">
-          <input type="checkbox" name="accept_disclosure" value="yes" required class="check-input" />
-          <span>I understand that encrypted read-only snapshots of my approved QuickBooks files are stored in my private cloud connector and shared with Anthropic Claude when I ask a question.</span>
+          <input id="accept-disclosure" type="checkbox" name="accept_disclosure" value="yes" required class="check-input" />
+          <span>I confirm my practice is authorised to connect these QuickBooks files, and I understand that encrypted read-only snapshots are stored in my private cloud connector and shared with Anthropic Claude when I ask a question.</span>
         </label>
-        <button type="submit" class="btn primary">Accept &amp; open Practice Console</button>
+        <button id="register-passkey-btn" type="button" data-setup-token="${escapeHtml(setupToken)}" class="btn primary">Register passkey &amp; open Practice Console</button>
+        <p id="passkey-status" class="page-sub" aria-live="polite"></p>
       </form>
+    </div>
+  </main>
+  <script src="/assets/passkey.js" defer></script>
+</body>
+</html>`;
+}
+
+export function renderSignInPageHtml(nextPath: string): string {
+  const safeNext = nextPath.startsWith("/") && !nextPath.startsWith("//") ? nextPath : "/";
+  return `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="color-scheme" content="light dark" />
+  <title>Sign in — QuickBooks Desktop Connector</title>
+  <link rel="stylesheet" href="/assets/console.css" />
+</head>
+<body>
+  <main class="setup-wrap">
+    <div class="card stack">
+      <h1>Sign in with your passkey</h1>
+      <p class="page-sub">Use the passkey you registered during setup to open Practice Console or approve Claude access.</p>
+      <button id="signin-passkey-btn" type="button" data-next="${escapeHtml(safeNext)}" class="btn primary">Sign in with passkey</button>
+      <p id="signin-status" class="page-sub" aria-live="polite"></p>
+    </div>
+  </main>
+  <script src="/assets/passkey.js" defer></script>
+</body>
+</html>`;
+}
+
+export function renderPilotEndedHtml(): string {
+  return `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="color-scheme" content="light dark" />
+  <title>Pilot ended — QuickBooks Desktop Connector</title>
+  <link rel="stylesheet" href="/assets/console.css" />
+</head>
+<body>
+  <main class="setup-wrap">
+    <div class="card stack">
+      <h1>This pilot has ended</h1>
+      <p class="page-sub">Claude and laptop syncing have been signed out automatically, and all encrypted snapshots have been deleted. Your local QuickBooks files are untouched.</p>
+      <p class="page-sub">Contact Prince Caleb at Opskeep if you would like to continue or start a full practice setup.</p>
     </div>
   </main>
 </body>

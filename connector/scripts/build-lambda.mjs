@@ -22,5 +22,6 @@ await build({
 
 fs.copyFileSync(path.join(root, "src", "ui", "console.css"), path.join(outDir, "ui", "console.css"));
 fs.copyFileSync(path.join(root, "src", "ui", "console.js"), path.join(outDir, "ui", "console.js"));
+fs.copyFileSync(path.join(root, "src", "ui", "passkey.js"), path.join(outDir, "ui", "passkey.js"));
 
 console.log(`Built Lambda bundle at ${outDir}/index.cjs`);

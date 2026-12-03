@@ -65,6 +65,22 @@ export interface ConsoleSessionRecord {
   revoked: boolean;
 }
 
+export interface StoredPasskey {
+  id: string;
+  public_key_b64: string;
+  counter: number;
+  transports?: string[];
+  registered_at: string;
+}
+
+export interface WebAuthnChallengeRecord {
+  challenge: string;
+  purpose: "register" | "authenticate";
+  setup_token_hash?: string;
+  expires_at_ms: number;
+  used: boolean;
+}
+
 export class MemoryConnectorStore {
   readonly practiceId: string;
   readonly cipher: SnapshotCipher;
@@ -72,6 +88,9 @@ export class MemoryConnectorStore {
 
   paused = false;
   pausedAt: string | null = null;
+  pilotEndsAt: string | null = null;
+  pilotEndedWiped = false;
+  passkey: StoredPasskey | null = null;
   permissions: Permissions;
   operatorTokenHash: string;
   lastClaudeSignInAt: string | null = null;
@@ -84,6 +103,7 @@ export class MemoryConnectorStore {
   private readonly oauthTokens = new Map<string, OAuthTokenRecord>();
   private readonly setupLinks = new Map<string, SetupLinkRecord>();
   private readonly consoleSessions = new Map<string, ConsoleSessionRecord>();
+  private readonly webauthnChallenges = new Map<string, WebAuthnChallengeRecord>();
   private readonly persistence?: AwsPersistence;
   private dirty = false;
   private lastFlushedAuditLen = 0;
@@ -95,11 +115,13 @@ export class MemoryConnectorStore {
     operatorTokenHash: string;
     permissions?: Permissions;
     persistence?: AwsPersistence;
+    pilotEndsAt?: string | null;
   }) {
     this.practiceId = opts.practiceId;
     this.cipher = opts.cipher;
     this.operatorTokenHash = opts.operatorTokenHash;
     this.persistence = opts.persistence;
+    this.pilotEndsAt = opts.pilotEndsAt ?? null;
     this.permissions = opts.permissions ?? {
       reports: true,
       invoices_customers: true,
@@ -114,6 +136,9 @@ export class MemoryConnectorStore {
     const saved = await this.persistence.loadPracticeState<{
       paused: boolean;
       pausedAt: string | null;
+      pilotEndsAt?: string | null;
+      pilotEndedWiped?: boolean;
+      passkey?: StoredPasskey | null;
       permissions: Permissions;
       lastClaudeSignInAt: string | null;
       disclosureAcceptedAt: string | null;
@@ -124,11 +149,15 @@ export class MemoryConnectorStore {
       oauthTokens: [string, OAuthTokenRecord][];
       setupLinks: [string, SetupLinkRecord][];
       consoleSessions: [string, ConsoleSessionRecord][];
+      webauthnChallenges?: [string, WebAuthnChallengeRecord][];
       auditEntries: AuditEntry[];
     }>();
     if (!saved) return;
     this.paused = saved.paused;
     this.pausedAt = saved.pausedAt;
+    if (saved.pilotEndsAt && !this.pilotEndsAt) this.pilotEndsAt = saved.pilotEndsAt;
+    this.pilotEndedWiped = saved.pilotEndedWiped ?? false;
+    this.passkey = saved.passkey ?? null;
     this.permissions = saved.permissions;
     this.lastClaudeSignInAt = saved.lastClaudeSignInAt;
     this.disclosureAcceptedAt = saved.disclosureAcceptedAt;
@@ -146,6 +175,8 @@ export class MemoryConnectorStore {
     for (const [k, v] of saved.setupLinks) this.setupLinks.set(k, v);
     this.consoleSessions.clear();
     for (const [k, v] of saved.consoleSessions) this.consoleSessions.set(k, v);
+    this.webauthnChallenges.clear();
+    for (const [k, v] of saved.webauthnChallenges ?? []) this.webauthnChallenges.set(k, v);
     this.audit.loadEntries(saved.auditEntries ?? []);
     this.lastFlushedAuditLen = this.audit.list().length;
     this.dirty = false;
@@ -157,6 +188,9 @@ export class MemoryConnectorStore {
     await this.persistence.savePracticeState({
       paused: this.paused,
       pausedAt: this.pausedAt,
+      pilotEndsAt: this.pilotEndsAt,
+      pilotEndedWiped: this.pilotEndedWiped,
+      passkey: this.passkey,
       permissions: this.permissions,
       lastClaudeSignInAt: this.lastClaudeSignInAt,
       disclosureAcceptedAt: this.disclosureAcceptedAt,
@@ -167,10 +201,83 @@ export class MemoryConnectorStore {
       oauthTokens: [...this.oauthTokens.entries()],
       setupLinks: [...this.setupLinks.entries()],
       consoleSessions: [...this.consoleSessions.entries()],
+      webauthnChallenges: [...this.webauthnChallenges.entries()],
       auditEntries: [...this.audit.list()],
     });
     this.lastFlushedAuditLen = this.audit.list().length;
     this.dirty = false;
+  }
+
+  // --- 14-day Pilot Expiry & Automatic Wipe (CHG-002, CTL-DATA-001) ---
+
+  isPilotEnded(now = new Date()): boolean {
+    if (this.pilotEndedWiped) return true;
+    if (!this.pilotEndsAt) return false;
+    return now.getTime() >= Date.parse(this.pilotEndsAt);
+  }
+
+  async enforcePilotExpiry(now = new Date()): Promise<boolean> {
+    if (!this.isPilotEnded(now)) return false;
+    if (this.pilotEndedWiped) return true;
+    this.pilotEndedWiped = true;
+    this.paused = true;
+    this.pausedAt = now.toISOString();
+    for (const tok of this.oauthTokens.values()) tok.revoked = true;
+    for (const dev of this.devices.values()) dev.revoked = true;
+    for (const sess of this.consoleSessions.values()) sess.revoked = true;
+    for (const link of this.setupLinks.values()) link.used = true;
+    for (const code of this.pairingCodes.values()) code.used = true;
+    const companyIds = [...this.companies.keys()];
+    this.snapshots.clear();
+    if (this.persistence) {
+      for (const cid of companyIds) {
+        await this.persistence.deleteEncryptedSnapshot(cid);
+      }
+    }
+    this.dirty = true;
+    this.audit.record({ actor: "system", action: "pilot.expired_and_wiped", outcome: "allowed", now });
+    return true;
+  }
+
+  // --- WebAuthn Passkey Challenge & Credential Store (CTL-AUTH-001) ---
+
+  saveWebAuthnChallenge(
+    challenge: string,
+    purpose: "register" | "authenticate",
+    setupToken?: string,
+    now = new Date(),
+  ): string {
+    const id = randomToken(16);
+    this.webauthnChallenges.set(id, {
+      challenge,
+      purpose,
+      setup_token_hash: setupToken ? hashToken(setupToken) : undefined,
+      expires_at_ms: now.getTime() + 5 * 60 * 1000,
+      used: false,
+    });
+    this.dirty = true;
+    return id;
+  }
+
+  consumeWebAuthnChallenge(id: string, purpose: "register" | "authenticate", now = new Date()): WebAuthnChallengeRecord | null {
+    const rec = this.webauthnChallenges.get(id);
+    if (!rec || rec.used || rec.purpose !== purpose || now.getTime() > rec.expires_at_ms) return null;
+    rec.used = true;
+    this.dirty = true;
+    return rec;
+  }
+
+  savePasskey(passkey: StoredPasskey, now = new Date()): void {
+    this.passkey = passkey;
+    this.dirty = true;
+    this.audit.record({ actor: "accountant", action: "passkey.registered", outcome: "allowed", now });
+  }
+
+  updatePasskeyCounter(newCounter: number): void {
+    if (this.passkey) {
+      this.passkey.counter = newCounter;
+      this.dirty = true;
+    }
   }
 
   // --- Company allow-list (PG-006, CTL-AUTHZ-001) ---
