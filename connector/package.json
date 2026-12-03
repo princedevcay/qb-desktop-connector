@@ -10,10 +10,14 @@
   "scripts": {
     "start": "node src/main.ts",
     "test": "node --test test/*.test.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "build:lambda": "node scripts/build-lambda.mjs"
   },
   "dependencies": {
+    "@aws-sdk/client-dynamodb": "^3.1171.0",
     "@aws-sdk/client-kms": "3.1171.0",
+    "@aws-sdk/client-s3": "^3.1171.0",
+    "@codegenie/serverless-express": "^4.16.0",
     "@modelcontextprotocol/sdk": "1.32.2",
     "express": "5.3.0",
     "zod": "4.6.7"
@@ -21,6 +25,7 @@
   "devDependencies": {
     "@types/express": "5.0.6",
     "@types/node": "26.6.6",
+    "esbuild": "^0.28.2",
     "typescript": "7.0.2"
   }
 }

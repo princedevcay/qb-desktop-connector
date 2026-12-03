@@ -1,4 +1,5 @@
-import { AuditLog } from "./audit.ts";
+import { AuditLog, type AuditEntry } from "./audit.ts";
+import type { AwsPersistence } from "./aws-persistence.ts";
 import { hashToken, randomToken, type EncryptedBlob, type SnapshotCipher } from "./crypto.ts";
 import { CompanySnapshotSchema, type CompanySnapshot, type Permissions } from "./schemas.ts";
 
@@ -83,6 +84,9 @@ export class MemoryConnectorStore {
   private readonly oauthTokens = new Map<string, OAuthTokenRecord>();
   private readonly setupLinks = new Map<string, SetupLinkRecord>();
   private readonly consoleSessions = new Map<string, ConsoleSessionRecord>();
+  private readonly persistence?: AwsPersistence;
+  private dirty = false;
+  private lastFlushedAuditLen = 0;
   disclosureAcceptedAt: string | null = null;
 
   constructor(opts: {
@@ -90,10 +94,12 @@ export class MemoryConnectorStore {
     cipher: SnapshotCipher;
     operatorTokenHash: string;
     permissions?: Permissions;
+    persistence?: AwsPersistence;
   }) {
     this.practiceId = opts.practiceId;
     this.cipher = opts.cipher;
     this.operatorTokenHash = opts.operatorTokenHash;
+    this.persistence = opts.persistence;
     this.permissions = opts.permissions ?? {
       reports: true,
       invoices_customers: true,
@@ -101,6 +107,70 @@ export class MemoryConnectorStore {
       accounts_gl: false,
     };
     this.audit = new AuditLog();
+  }
+
+  async hydrateFromAws(): Promise<void> {
+    if (!this.persistence) return;
+    const saved = await this.persistence.loadPracticeState<{
+      paused: boolean;
+      pausedAt: string | null;
+      permissions: Permissions;
+      lastClaudeSignInAt: string | null;
+      disclosureAcceptedAt: string | null;
+      companies: [string, RegisteredCompany][];
+      pairingCodes: [string, PairingCodeRecord][];
+      devices: [string, DeviceCredentialRecord][];
+      authCodes: [string, OAuthAuthCodeRecord][];
+      oauthTokens: [string, OAuthTokenRecord][];
+      setupLinks: [string, SetupLinkRecord][];
+      consoleSessions: [string, ConsoleSessionRecord][];
+      auditEntries: AuditEntry[];
+    }>();
+    if (!saved) return;
+    this.paused = saved.paused;
+    this.pausedAt = saved.pausedAt;
+    this.permissions = saved.permissions;
+    this.lastClaudeSignInAt = saved.lastClaudeSignInAt;
+    this.disclosureAcceptedAt = saved.disclosureAcceptedAt;
+    this.companies.clear();
+    for (const [k, v] of saved.companies) this.companies.set(k, v);
+    this.pairingCodes.clear();
+    for (const [k, v] of saved.pairingCodes) this.pairingCodes.set(k, v);
+    this.devices.clear();
+    for (const [k, v] of saved.devices) this.devices.set(k, v);
+    this.authCodes.clear();
+    for (const [k, v] of saved.authCodes) this.authCodes.set(k, v);
+    this.oauthTokens.clear();
+    for (const [k, v] of saved.oauthTokens) this.oauthTokens.set(k, v);
+    this.setupLinks.clear();
+    for (const [k, v] of saved.setupLinks) this.setupLinks.set(k, v);
+    this.consoleSessions.clear();
+    for (const [k, v] of saved.consoleSessions) this.consoleSessions.set(k, v);
+    this.audit.loadEntries(saved.auditEntries ?? []);
+    this.lastFlushedAuditLen = this.audit.list().length;
+    this.dirty = false;
+  }
+
+  async flushToAws(): Promise<void> {
+    if (!this.persistence) return;
+    if (!this.dirty && this.audit.list().length === this.lastFlushedAuditLen) return;
+    await this.persistence.savePracticeState({
+      paused: this.paused,
+      pausedAt: this.pausedAt,
+      permissions: this.permissions,
+      lastClaudeSignInAt: this.lastClaudeSignInAt,
+      disclosureAcceptedAt: this.disclosureAcceptedAt,
+      companies: [...this.companies.entries()],
+      pairingCodes: [...this.pairingCodes.entries()],
+      devices: [...this.devices.entries()],
+      authCodes: [...this.authCodes.entries()],
+      oauthTokens: [...this.oauthTokens.entries()],
+      setupLinks: [...this.setupLinks.entries()],
+      consoleSessions: [...this.consoleSessions.entries()],
+      auditEntries: [...this.audit.list()],
+    });
+    this.lastFlushedAuditLen = this.audit.list().length;
+    this.dirty = false;
   }
 
   // --- Company allow-list (PG-006, CTL-AUTHZ-001) ---
@@ -115,6 +185,7 @@ export class MemoryConnectorStore {
       last_payload_sha256: existing?.last_payload_sha256 ?? null,
     };
     this.companies.set(company_id, rec);
+    this.dirty = true;
     this.audit.record({
       actor: "accountant",
       action: "company.register",
@@ -139,6 +210,10 @@ export class MemoryConnectorStore {
   deleteCompany(company_id: string, now = new Date()): boolean {
     const existed = this.companies.delete(company_id);
     this.snapshots.delete(company_id);
+    this.dirty = true;
+    if (existed && this.persistence) {
+      void this.persistence.deleteEncryptedSnapshot(company_id);
+    }
     this.audit.record({
       actor: "accountant",
       action: "company.delete_and_wipe",
@@ -158,15 +233,20 @@ export class MemoryConnectorStore {
       throw new Error("Company is not registered in the allow-list");
     }
     const blob = await this.cipher.encrypt(snapshot.company_id, JSON.stringify(snapshot));
-    this.snapshots.set(snapshot.company_id, {
+    const storedObj: StoredEncryptedSnapshot = {
       company_id: snapshot.company_id,
       data_as_of: snapshot.synced_at,
       payload_sha256: payloadSha256,
       blob,
-    });
+    };
+    this.snapshots.set(snapshot.company_id, storedObj);
+    if (this.persistence) {
+      await this.persistence.putEncryptedSnapshot(storedObj);
+    }
     company.last_synced_at = snapshot.synced_at;
     company.last_payload_sha256 = payloadSha256;
     company.company_name = snapshot.company_name;
+    this.dirty = true;
     this.audit.record({
       actor: "windows_agent",
       action: "sync.upload",
@@ -182,7 +262,14 @@ export class MemoryConnectorStore {
 
   async loadSnapshot(company_id: string): Promise<{ snapshot: CompanySnapshot; data_as_of: string } | null> {
     if (!this.companies.has(company_id)) return null;
-    const stored = this.snapshots.get(company_id);
+    let stored = this.snapshots.get(company_id);
+    if (!stored && this.persistence) {
+      const fromS3 = await this.persistence.getEncryptedSnapshot(company_id);
+      if (fromS3) {
+        this.snapshots.set(company_id, fromS3);
+        stored = fromS3;
+      }
+    }
     if (!stored) return null;
     const plaintext = await this.cipher.decrypt(company_id, stored.blob);
     const parsed = CompanySnapshotSchema.parse(JSON.parse(plaintext));

@@ -92,19 +92,26 @@ jobs:
   infra-synth-check:
     name: AWS CDK (eu-west-2) Typecheck & Template Tests
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: infra
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
           cache: npm
-          cache-dependency-path: infra/package-lock.json
-      - run: npm ci
-      - run: npm run typecheck
-      - run: npm test
+          cache-dependency-path: |
+            connector/package-lock.json
+            infra/package-lock.json
+      - name: Build Lambda bundle for CDK asset check
+        working-directory: connector
+        run: |
+          npm ci
+          npm run build:lambda
+      - name: Typecheck and test CDK stack
+        working-directory: infra
+        run: |
+          npm ci
+          npm run typecheck
+          npm test
 
   secret-scan:
     name: Secret Scan (CTL-SECRETS-001)

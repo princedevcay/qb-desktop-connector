@@ -59,4 +59,14 @@ describe("PracticeConnectorStack (AWS eu-west-1)", () => {
       },
     });
   });
+
+  it("CMP-001 & CMP-002: provisions Node.js 22 Lambda and HTTPS API Gateway", () => {
+    template.hasResourceProperties("AWS::Lambda::Function", {
+      Runtime: "nodejs22.x",
+      Handler: "index.handler",
+    });
+    template.hasResourceProperties("AWS::ApiGatewayV2::Api", {
+      ProtocolType: "HTTP",
+    });
+  });
 });
