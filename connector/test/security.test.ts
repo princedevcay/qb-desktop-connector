@@ -271,6 +271,22 @@ describe("QuickBooks Desktop Connector — GATE-002 Security Suite", () => {
       body: JSON.stringify({ company_id: "acme_synthetic", payload_sha256: sha256Hex(jsonStr), snapshot_json: jsonStr }),
     });
     assert.equal(okRes.status, 200);
+
+    // 1-click self-serve registration from paired Windows agent (requires valid agent token)
+    const unauthReg = await fetch(`${baseUrl}/sync/register-company`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ company_id: "beta_synthetic", company_name: "Beta Synthetic Ltd" }),
+    });
+    assert.equal(unauthReg.status, 401);
+
+    const okReg = await fetch(`${baseUrl}/sync/register-company`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${agentToken}` },
+      body: JSON.stringify({ company_id: "beta_synthetic", company_name: "Beta Synthetic Ltd" }),
+    });
+    assert.equal(okReg.status, 200);
+    assert.equal(store.getCompany("beta_synthetic")?.company_name, "Beta Synthetic Ltd");
   });
 
   it("CTL-CRYPTO-001: per-company AES-256-GCM AAD blocks cross-company ciphertext decryption", async () => {

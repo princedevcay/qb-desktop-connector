@@ -564,6 +564,29 @@ export function createConnectorApp(opts: AppOptions): express.Express {
     res.json(paired);
   });
 
+  // Windows Tray Agent 1-click company registration after explicit accountant Yes/No confirmation (PG-006)
+  const RegisterCompanySchema = z.object({
+    company_id: CompanyIdSchema,
+    company_name: z.string().min(1).max(200),
+  });
+
+  app.post("/sync/register-company", (req, res) => {
+    const token = extractBearer(req);
+    const device = token ? opts.store.authenticateAgentToken(token, nowFn()) : null;
+    if (!device) {
+      opts.store.audit.record({ actor: "windows_agent", action: "company.register", outcome: "denied", reason_code: "unauthorized", now: nowFn() });
+      res.status(401).json({ error: "unauthorized" });
+      return;
+    }
+    const parsed = RegisterCompanySchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: "invalid_company_payload" });
+      return;
+    }
+    const rec = opts.store.registerCompany(parsed.data.company_id, parsed.data.company_name, nowFn());
+    res.json({ ok: true, company_id: rec.company_id, company_name: rec.company_name });
+  });
+
   // Windows Tray Agent encrypted snapshot upload (CTL-AUTHZ-002, CTL-FILE-001, CTL-CRYPTO-001)
   app.post("/sync/upload", async (req, res) => {
     const token = extractBearer(req);
